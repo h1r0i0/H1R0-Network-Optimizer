@@ -7,7 +7,8 @@ from src.provider_shield import READ_ACTIONS
 
 def call(**override):
     env = dict(HTTPS='on', REMOTE_USER='h1r0-reader', REQUEST_METHOD='GET',
-               HTTP_SEC_FETCH_SITE='same-origin', REQUEST_URI='/api/read_health')
+               SERVER_ADDR='127.0.0.1', SERVER_PORT='443', HTTP_HOST='127.0.0.1',
+               HTTP_REFERER='https://127.0.0.1/', HTTP_ACCEPT='application/json', REQUEST_URI='/api/read_health')
     result = subprocess.run(['sh', 'router/api'], env=env | override, timeout=2,
                             check=True, capture_output=True, text=True)
     head, body = result.stdout.split('\n\n')
@@ -18,7 +19,8 @@ def call(**override):
 class Boundary(unittest.TestCase):
     def test_denial(self):
         for key in ('HTTPS', 'REMOTE_USER', 'REQUEST_METHOD', 'HTTP_SEC_FETCH_SITE',
-                    'CONTENT_LENGTH', 'QUERY_STRING', 'HTTP_TRANSFER_ENCODING'):
+                    'HTTP_HOST', 'HTTP_ACCEPT', 'HTTP_ORIGIN', 'HTTP_REFERER',
+                    'HTTP_X_HTTP_METHOD_OVERRIDE', 'SERVER_ADDR', 'SERVER_PORT', 'CONTENT_LENGTH', 'QUERY_STRING', 'HTTP_TRANSFER_ENCODING'):
             with self.subTest(key=key):
                 self.assertIn('403', call(**{key: 'invalid'})[0])
         for path in ('wan', 'read_devices?', 'read_wifi/..', 'exec', 'read_health%00',

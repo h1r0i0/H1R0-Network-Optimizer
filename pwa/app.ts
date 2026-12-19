@@ -79,9 +79,9 @@ function speeds(data:any){
 
 class TemporaryFailure extends Error {}
 async function read(path:"status"|"devices"|"health"|"wifi",signal:AbortSignal){
-  const response=await fetch("/api/read_"+path,{signal,cache:"no-store",mode:"same-origin",redirect:"error"})
+  const response=await fetch("/api/read_"+path,{signal,headers:{Accept:"application/json"},referrerPolicy:"origin",cache:"no-store",mode:"same-origin",redirect:"error"})
     .catch(()=>{throw new TemporaryFailure()})
-  if(response.status===503 && path==="wifi")return null
+  if(response.status===503 && (path==="wifi"||path==="status"))return undefined
   if([502,503,504].includes(response.status))throw new TemporaryFailure()
   if(!response.ok)throw Error()
   return response.json()
@@ -153,6 +153,14 @@ async function poll(){
     }
     const data=await read("status",request.signal)
     if(request!==controller)return
+    if(data===undefined){
+      retries=0
+      put("status","Счётчики LAN недоступны")
+      put("info","Повтор через 10 с · только чтение")
+      speeds(null)
+      timer=window.setTimeout(poll,10000)
+      return
+    }
     if(![data?.rx_bytes,data?.tx_bytes].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error()
     retries=0
     put("status",typeof data?.connected==="boolean"?data.connected?"Подключён":"Отключён":"Подключение неизвестно")

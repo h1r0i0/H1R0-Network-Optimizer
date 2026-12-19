@@ -3,14 +3,27 @@
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH LC_ALL=C
 set -eu
+# Do not pass client credentials to any utility process.
+unset HTTP_AUTHORIZATION HTTP_AUTH_USER HTTP_AUTH_PASS HTTP_COOKIE
 deny() {
     printf 'Status: %s\r\nCache-Control: no-store\r\nContent-Type: application/json\r\n\r\n{}\n' "$1"
     exit 0
 }
+# uhttpd exports Referer, Host and Origin but not Sec-Fetch-Site.
+# Allow only the listener's literal IPv4 authority on a dedicated HTTPS origin.
+[ -n "${SERVER_ADDR:-}" ] && [ -n "${SERVER_PORT:-}" ] || deny '403 Forbidden'
+authority=$SERVER_ADDR
+if [ "$SERVER_PORT" != 443 ]; then authority=$authority:$SERVER_PORT; fi
+origin=https://$authority
+[ "${HTTP_HOST:-}" = "$authority" ] &&
+[ "${HTTP_REFERER:-}" = "$origin/" ] &&
+[ "${HTTP_ORIGIN-$origin}" = "$origin" ] &&
+[ "${HTTP_ACCEPT:-}" = application/json ] &&
+[ -z "${HTTP_X_HTTP_METHOD_OVERRIDE:-}" ] &&
 [ "${HTTPS:-}" = on ] && [ "${REMOTE_USER:-}" = h1r0-reader ] &&
 [ "${REQUEST_METHOD:-}" = GET ] && [ -z "${QUERY_STRING:-}" ] &&
 [ "${CONTENT_LENGTH:-0}" = 0 ] && [ -z "${HTTP_TRANSFER_ENCODING:-}" ] &&
-[ "${HTTP_SEC_FETCH_SITE:-}" = same-origin ] || deny '403 Forbidden'
+[ "${HTTP_SEC_FETCH_SITE-same-origin}" = same-origin ] || deny '403 Forbidden'
 case "${REQUEST_URI:-}" in
 /api/read_health)
     # Two short CPU samples. No persistent process, flash writes or state.

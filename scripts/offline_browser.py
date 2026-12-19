@@ -20,6 +20,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not self.path.startswith('/api/'):
             return super().do_GET()
         env = dict(REMOTE_USER='h1r0-reader', REQUEST_METHOD='GET', HTTPS='on',
+                   SERVER_ADDR='127.0.0.1', SERVER_PORT=str(self.server.server_port),
+                   HTTP_HOST=self.headers.get('Host',''), HTTP_ACCEPT=self.headers.get('Accept',''),
+                   HTTP_REFERER=self.headers.get('Referer',''),
                    HTTP_SEC_FETCH_SITE=self.headers.get('Sec-Fetch-Site', ''),
                    REQUEST_URI=self.path)
         response = subprocess.check_output(['sh', 'router/api'], env=env, timeout=3)
@@ -52,9 +55,9 @@ with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(
     assert page.evaluate('Promise.race([navigator.serviceWorker.ready.then(()=>true), new Promise(done=>setTimeout(()=>done(false),6000))])')
     page.reload()
     page.wait_for_function('() => !!navigator.serviceWorker.controller')
-    health = page.evaluate("fetch('/api/read_health').then(r=>r.json())")
+    health = page.evaluate("fetch('/api/read_health',{headers:{Accept:'application/json'}}).then(r=>r.json())")
     assert set(health) == {'cpu', 'ram'}
-    assert page.evaluate("fetch('/api/wan').then(r=>r.status)") == 403
+    assert page.evaluate("fetch('/api/wan',{headers:{Accept:'application/json'}}).then(r=>r.status)") == 403
     urls = page.evaluate('''async()=> (await Promise.all((await caches.keys()).map(
       async k=>(await (await caches.open(k)).keys()).map(r=>r.url)))).flat()''')
     assert urls and all('/api/' not in url for url in urls)
@@ -63,6 +66,6 @@ with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(
     server.shutdown()
     page.reload()
     page.locator('#retry').wait_for(state='visible')
-    assert page.evaluate("fetch('/api/read_health').then(()=>false,()=>true)")
+    assert page.evaluate("fetch('/api/read_health',{headers:{Accept:'application/json'}}).then(()=>false,()=>true)")
     print('Offline navigation and no cached health passed')
     browser.close()
