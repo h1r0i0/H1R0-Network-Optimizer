@@ -6,6 +6,16 @@ on:
 permissions:
   contents: read
 jobs:
+  router-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cryptography
+      - run: python -m unittest discover -s tests -v
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -17,12 +27,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Python tests
-        run: python -m unittest discover -s tests -v
       - name: Build WPF
         run: dotnet build desktop/H1R0.Network.csproj -c Release
       - name: Render real WPF window
-        shell: powershell
+        shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
           Add-Type -AssemblyName System.Windows.Forms
@@ -63,4 +71,4 @@ jobs:
         with:
           name: windows-visual-qa
           path: evidence/windows-qa/
-          if-no-files-found: warn
+          if-no-files-found: error
