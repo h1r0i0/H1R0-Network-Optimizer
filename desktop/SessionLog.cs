@@ -7,7 +7,7 @@ namespace H1R0.Network;
 // Only fixed event identifiers cross this boundary. Do not accept exception text or user input.
 internal enum Activity
 {
-    Locked, Reading, Received, InvalidEndpoint, Overloaded, Cancelled, Unavailable, Forgotten,
+    LinkUp, LinkDown, AlertsUnavailable, ProfileSaved, ProfileLoaded, Locked, Reading, Received, InvalidEndpoint, Overloaded, Cancelled, Unavailable, Forgotten,
     Measuring, Measured, NoReply, MeasurementFailed, Stopped, Backup, Exported, Restored, VaultFailure, PreferencesTemporary
 }
 
@@ -30,6 +30,11 @@ internal sealed class SessionLog
 
     static string Description(Activity code) => code switch
     {
+        Activity.LinkUp => "Сетевое подключение доступно",
+        Activity.LinkDown => "Сетевое подключение отсутствует",
+        Activity.AlertsUnavailable => "Подписка на события Windows недоступна",
+        Activity.ProfileSaved => "Профиль клиента сохранён",
+        Activity.ProfileLoaded => "Профиль клиента применён",
         Activity.Locked => "Provider Shield · запись на роутер запрещена",
         Activity.Reading => "Запрошен снимок OpenWrt",
         Activity.Received => "Получен снимок OpenWrt",

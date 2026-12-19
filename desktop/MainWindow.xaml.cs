@@ -40,11 +40,8 @@ public partial class MainWindow : Window
         SourceInitialized += (_,_) => Fit();
         LocationChanged += (_,_) => Fit();
         DpiChanged += (_,_) => Dispatcher.BeginInvoke(Fit);
-        try {
-            string pref = File.ReadAllText(Path.Combine(folder, "appearance.txt"));
-            if (pref is [>= '0' and <= '3', >= '0' and <= '2', >= '0' and <= '3'])
-                (mode, palette, interval) = (pref[0]-'0', pref[1]-'0', pref[2]-'0');
-        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        profiles = new ProfileStore(folder);
+        LoadLocalPreferences();
         Theme();
         string[] labels = ["↓ Приём", "↑ Передача", "CPU клиента", "Память клиента"];
         for (int i=0; i<4; i++)
@@ -65,7 +62,7 @@ public partial class MainWindow : Window
         clock.Tick += (_,_) => Theme();
         StateChanged += (_,_) => Schedule();
         IsVisibleChanged += (_,_) => Schedule();
-        Closed += (_,_) => { reading?.Cancel(); probe?.Cancel(); timer.Stop(); clock.Stop(); process.Dispose(); };
+        Closed += (_,_) => { SubscribeToAvailability(false); reading?.Cancel(); probe?.Cancel(); timer.Stop(); clock.Stop(); process.Dispose(); };
         if (Environment.GetCommandLineArgs() is [_, "--verify-startup"])
         {
             // Installer accepts only an explicit first-render acknowledgement.
@@ -119,6 +116,7 @@ public partial class MainWindow : Window
             Choice("Палитра", Palettes.Select(p=>p[0]).ToArray(), palette, i=>palette=i);
             Choice("Тема · светлое время с 07 до 19 ч", ["Светлая","Тёмная","Системная","По времени"], mode, i=>mode=i);
             Choice("Интервал измерений на ПК", ["Обычный · 1 с","Экономный · 3 с","Минимальный · 10 с","Пауза"], interval, i=>interval=i);
+            ProfilePanel();
             Details.Children.Add(new TextBlock { Text="Папка настроек\n"+folder, Margin=new Thickness(4,20,4,0) });
         }
         Schedule();
@@ -138,8 +136,7 @@ public partial class MainWindow : Window
         Theme();
         Schedule();
         try {
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, "appearance.txt"), $"{mode}{palette}{interval}");
+            profiles.Save(0, mode, palette, interval);
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             journal.Record(Activity.PreferencesTemporary);
             MessageBox.Show(this,"Настройки действуют только до закрытия окна. Нет доступа к папке данных.");

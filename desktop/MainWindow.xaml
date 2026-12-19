@@ -53,6 +53,10 @@
        <TextBlock x:Name="Health" Margin="0,4,0,0" Text="Нет данных. Стенд не подключён."/>
       </StackPanel>
      </Border>
+     <DockPanel x:Name="NoticePanel" Visibility="Collapsed" Margin="4,4">
+      <Button DockPanel.Dock="Right" Content="Закрыть" AutomationProperties.Name="Скрыть уведомление" Click="DismissNotice"/>
+      <TextBlock x:Name="Notice" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+     </DockPanel>
      <StackPanel x:Name="Home">
       <TextBlock x:Name="Source" Margin="4,10,4,4"/>
       <UniformGrid x:Name="Metrics" Columns="2"/>

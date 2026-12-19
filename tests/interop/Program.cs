@@ -72,3 +72,30 @@ if (decoded.Length == 3)
     Array.Clear(phrase);
     Console.Error.WriteLine("PASS recovery envelope, wrong passphrase, substituted backup and file corruption");
 }
+if (decoded.Length == 0)
+{
+    var temp = System.IO.Directory.CreateTempSubdirectory("h1r0-profiles-");
+    try
+    {
+        var store = new ProfileStore(temp.FullName);
+        for (int i=0; i<=3; i++)
+            store.Save(i,i,i%3,3-i);
+        for (int i=0; i<=3; i++)
+            if (store.Load(i) != (i,i%3,3-i)) throw new Exception("Profile mismatch");
+        store.Alerts = true;
+        store.Save(2, 1, 0, 3);
+        if (!new ProfileStore(temp.FullName).Alerts || store.Load(2) != (1,0,3))
+            throw new Exception("Preferences not persisted");
+        store.Alerts = false;
+        if (store.Alerts) throw new Exception("Notification opt out failed");
+        try { store.Save(4,0,0,0); throw new Exception("Invalid slot accepted"); }
+        catch (ArgumentOutOfRangeException) { }
+        try { store.Save(1,1,3,1); throw new Exception("Invalid palette accepted"); }
+        catch (ArgumentOutOfRangeException) { }
+        System.IO.File.WriteAllText(System.IO.Path.Combine(temp.FullName,"profile-3.txt"), "0010");
+        try { store.Load(3); throw new Exception("Invalid profile accepted"); }
+        catch (System.IO.InvalidDataException) { }
+        Console.Error.WriteLine("PASS profile isolation, overwrite, malformed values, notification persistence");
+    }
+    finally { temp.Delete(true); }
+}
