@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(
     page = session.new_page()
     page.set_default_timeout(6000)
     page.goto('https://127.0.0.1:%s/' % server.server_port)
-    page.evaluate('Promise.race([navigator.serviceWorker.ready.then(()=>true), new Promise((_,fail)=>setTimeout(()=>fail(Error(SW
+    assert page.evaluate('Promise.race([navigator.serviceWorker.ready.then(()=>true), new Promise(done=>setTimeout(()=>done(false),6000))])')
     page.reload()
     page.wait_for_function('() => !!navigator.serviceWorker.controller')
     health = page.evaluate("fetch('/api/read_health').then(r=>r.json())")
