@@ -1,0 +1,54 @@
+d8a87bc5230c7c3d7fe8613d3b29b3b1da758c30
+test_closed (test_adaptive.AdaptiveTests.test_closed) ... ok
+test_gaming (test_adaptive.AdaptiveTests.test_gaming) ... ok
+test_invalid (test_adaptive.AdaptiveTests.test_invalid) ... ok
+test_thresholds (test_adaptive.AdaptiveTests.test_thresholds) ... ok
+test_denial (test_cgi.Boundary.test_denial) ... ok
+test_policy_parity (test_cgi.Boundary.test_policy_parity) ... ok
+test_denial (test_mock_router.MockTests.test_denial) ... ok
+test_isolation (test_mock_router.MockTests.test_isolation) ... ok
+test_read (test_mock_router.MockTests.test_read) ... ok
+test_default_deny (test_provider_shield.ShieldTests.test_default_deny) ... ok
+test_mutations (test_provider_shield.ShieldTests.test_mutations) ... ok
+test_payload (test_provider_shield.ShieldTests.test_payload) ... ok
+test_reads (test_provider_shield.ShieldTests.test_reads) ... ok
+test_types (test_provider_shield.ShieldTests.test_types) ... ok
+test_corruption (test_rehearsal.Safety.test_corruption) ... ok
+test_denials (test_rehearsal.Safety.test_denials) ... ok
+test_parallel_and_commit (test_rehearsal.Safety.test_parallel_and_commit) ... ok
+test_recovery (test_rehearsal.Safety.test_recovery) ... ok
+test_cpu_and_ram (test_router_metrics.Metrics.test_cpu_and_ram) ... ok
+test_direction_and_missing_bridge (test_router_metrics.Metrics.test_direction_and_missing_bridge) ... ok
+test_malformed_memory (test_router_metrics.Metrics.test_malformed_memory) ... ok
+test_neighbours (test_router_metrics.Metrics.test_neighbours) ... ok
+test_no_cpu_delta (test_router_metrics.Metrics.test_no_cpu_delta) ... ok
+test_wireless (test_router_metrics.Metrics.test_wireless) ... ok
+test_synthetic (test_scan.Scanner.test_synthetic) ... ok
+test_defaults (test_settings.SettingsTests.test_defaults) ... ok
+test_invalid (test_settings.SettingsTests.test_invalid) ... ok
+test_nonce_sample (test_vault.VaultTests.test_nonce_sample) ... ok
+test_rotation_and_recovery (test_vault.VaultTests.test_rotation_and_recovery) ... ok
+test_tampering (test_vault.VaultTests.test_tampering) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 0.590s
+
+OK
+  Router -> /workspace/project/tests/router/bin/Release/net8.0/Router.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.23
+  H1R0.Network -> /workspace/project/desktop/bin/Release/net8.0-windows/win-x64/H1R0.Network.dll
+  H1R0.Network -> /tmp/wpf-d8a87bc/
+(node:14836) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Webroot bytes excluding filesystem overhead: 66150
+PWA deflate bytes 50307
+Manifest SHA256 8d634da88378f5f035b226b75315d2d372f72296754d348a81abe29de3c657ce
+No errors detected in compressed data of ../H1R0-lab-d8a87bc.zip.
+87dc92daaa0f66556802bc0ff2c6a4b6245fe177cc7f5d1df22a80abb0ad16a4  ../H1R0-lab-d8a87bc.zip
+4a94e4b1eeeb49edf6c16c891621957fa5cc81337df08a0351bdacb0d7dcb9c1  ../webroot-d8a87bc.tar.gz
+No matches in scanned Git objects

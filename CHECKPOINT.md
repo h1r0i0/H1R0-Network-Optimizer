@@ -1,2 +1,2 @@
 # Контрольная точка
-База development 4800852 включает handoff ba67e3b и main a23e632. После 77bd974 проверены логика Windows-клиента и установщика на 01eb7eb, PWA на 25ad5e4. Локальный комплект H1R0-lab-25ad5e4.zip, SHA-256 в evidence/25ad5e4.log. Сборка не принята. Дальше см. CODEX_HANDOFF.md.
+После 5909523 рабочая ревизия d8a87bc проверена на Linux. Локальные комплекты H1R0-lab-d8a87bc.zip и webroot-d8a87bc.tar.gz, контрольные суммы в evidence/d8a87bc.log. Это материалы стенда. Релиз 1.0 не принят. Основная ветка development. Перед продолжением прочитать CODEX_HANDOFF.md.
