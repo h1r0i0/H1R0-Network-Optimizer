@@ -99,7 +99,7 @@ function pause(reason:string){
   paused=true
   recovering=false
   speeds(null)
-  put("status","Нет данных о подключении")
+  put("status","Нет данных")
   put("info",reason)
   put("devices","Нет данных")
   put("wifi","Нет данных")
@@ -183,3 +183,10 @@ window.addEventListener("pageshow",visibleAgain)
 setInterval(()=>{if(!document.hidden&&mode.selectedIndex===3)theme()},60000)
 if(location.protocol==="https:"&&"serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(()=>{el("offline").hidden=false})
+const nav=document.querySelector("nav")!
+function sizeNavigation(){
+  nav.classList.toggle("large",nav.clientWidth<parseFloat(getComputedStyle(root).fontSize)*19)
+}
+new ResizeObserver(sizeNavigation).observe(el("quick"))
+window.addEventListener("resize",sizeNavigation)
+sizeNavigation()

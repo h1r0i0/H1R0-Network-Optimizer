@@ -37,3 +37,13 @@ input:before{inset:7px 0;background:var(--muted)}
 input:checked:before{background:var(--accent)}
 input:after{left:4px;top:11px;width:22px;height:22px;background:var(--surface)}
 input:checked:after{left:26px}
+.light[data-p="1"] :is(select,#retry){background:var(--surface);color:var(--text)}
+@media(prefers-reduced-motion:no-preference){
+  input:after{transition:transform 220ms ease}
+  input:checked:after{left:4px;transform:translateX(22px)}
+  nav button{transition:color 220ms ease}
+}
+.speed{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr));gap:8px}
+nav.large{grid-template-columns:repeat(2,minmax(0,1fr))}
+nav.large button{font-size:.75rem}
+nav.large svg{display:none}
