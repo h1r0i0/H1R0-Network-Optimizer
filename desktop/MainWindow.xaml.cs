@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System;
 using System.Diagnostics;
+using Activity = H1R0.Network.Activity;
 using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
@@ -32,6 +33,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        journal.Changed += () => historyText.Text = string.Join(Environment.NewLine, journal.Lines());
+        journal.Record(Activity.Locked);
         Fit();
         ForgetSnapshot();
         SourceInitialized += (_,_) => Fit();
@@ -104,7 +107,7 @@ public partial class MainWindow : Window
         RouterSummary(index);
         if (page == 4) RouterPanel();
         if (page == 3) ShowDiagnostics();
-        if (page == 5) ShowVault();
+        if (page == 5) { ShowVault(); HistoryPanel(); }
         if (page == 6)
         {
             Choice("Палитра", Palettes.Select(p=>p[0]).ToArray(), palette, i=>palette=i);
@@ -132,6 +135,7 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, "appearance.txt"), $"{mode}{palette}{interval}");
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            journal.Record(Activity.PreferencesTemporary);
             MessageBox.Show(this,"Настройки действуют только до закрытия окна. Нет доступа к папке данных.");
         }
     }

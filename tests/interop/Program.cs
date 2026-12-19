@@ -37,3 +37,13 @@ foreach (var (w,h) in new[] {(2560,1400),(1920,1040),(1024,728)})
     if (scale<=0 || scale>1 || 980*scale*dpi>w || 832*scale*dpi>h)
         throw new Exception("Invalid window size");
 }
+var journal = new SessionLog();
+foreach (var code in Enum.GetValues<Activity>()) journal.Record(code);
+if (journal.Lines().Length != Enum.GetValues<Activity>().Length) throw new Exception("Missing events");
+try { journal.Record((Activity)999); throw new Exception("Unknown event logged"); }
+catch (ArgumentOutOfRangeException) { }
+for (int i=0; i<100; i++) journal.Record(Activity.Measuring);
+journal.Record(Activity.Stopped);
+var lines = journal.Lines();
+if (lines.Length != 100 || !lines[0].EndsWith("отменено") || !lines[99].EndsWith("запущена"))
+    throw new Exception("Bounded log order");

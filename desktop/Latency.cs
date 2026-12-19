@@ -48,6 +48,7 @@ public partial class MainWindow
         if (probe != null || !ClientChecks.LanGateway(address)) return;
         using var session = new CancellationTokenSource();
         probe = session;
+        journal.Record(Activity.Measuring);
         var times = new List<long>();
         try
         {
@@ -65,6 +66,7 @@ public partial class MainWindow
             }
             times.Sort();
             int n = times.Count;
+            journal.Record(n == 0 ? Activity.NoReply : Activity.Measured);
             if (n==0) report.Text = "Нет ответов. Шлюз может фильтровать ICMP.";
             else
             {
@@ -72,9 +74,9 @@ public partial class MainWindow
                 report.Text = $"Медиана {median:N1} мс · максимум {times[^1]} мс · без ответа {10-n} из 10";
             }
         }
-        catch (OperationCanceledException) { report.Text = "Измерение остановлено."; }
+        catch (OperationCanceledException) { journal.Record(Activity.Stopped); report.Text = "Измерение остановлено."; }
         catch (Exception ex) when (ex is PingException or InvalidOperationException or UnauthorizedAccessException)
-        { report.Text = "Измерение ICMP недоступно."; }
+        { journal.Record(Activity.MeasurementFailed); report.Text = "Измерение ICMP недоступно."; }
         finally { probe = null; }
     }
 }

@@ -27,6 +27,7 @@ public partial class MainWindow
             if (previous is null)
             {
                 vault.Backup([(byte)mode, (byte)palette, (byte)interval]);
+                journal.Record(Activity.Backup);
                 MessageBox.Show(this, "Копия настроек клиента создана и проверена.");
                 return;
             }
@@ -35,11 +36,13 @@ public partial class MainWindow
                 "Secure Vault", MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) != MessageBoxResult.Yes) return;
             (mode, palette, interval) = (data[0], data[1], data[2]);
+            journal.Record(Activity.Restored);
             Save();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or
             UnauthorizedAccessException or CryptographicException or NotSupportedException)
         {
+            journal.Record(Activity.VaultFailure);
             MessageBox.Show(this, "Операция отменена. Проверьте доступ к файлам, профиль Windows и целостность копии.");
         }
     }

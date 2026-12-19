@@ -59,6 +59,7 @@ public partial class MainWindow
             reading?.Cancel();
             password.Clear();
             endpoint = "";
+            journal.Record(Activity.Forgotten);
             ForgetSnapshot();
             Navigate(4);
         }));
@@ -78,19 +79,21 @@ public partial class MainWindow
         try
         {
             endpoint = RouterReader.Endpoint(host.Text.Trim()).AbsoluteUri;
+            journal.Record(Activity.Reading);
             var result = await RouterReader.Capture(endpoint, new NetworkCredential("h1r0-reader", secret), operation.Token);
             if (operation.IsCancellationRequested) return;
             snapshot = result;
+            journal.Record(Activity.Received);
             Health.Text = $"{endpoint} · снимок {result.Captured:dd.MM HH:mm:ss} · CPU {result.Cpu:N1}% · RAM {result.Ram:N1}% · ARP {result.Devices.Length}";
             reading = null;
             Navigate(4);
         }
-        catch (ArgumentException) { feedback.Text = "Укажите только HTTPS-адрес локального IPv4 без пути и параметров."; }
-        catch (RouterBusyException) { feedback.Text = "Высокая нагрузка на стенд. Остальные запросы отменены."; }
-        catch (OperationCanceledException) { feedback.Text = "Чтение остановлено или время ожидания истекло."; }
+        catch (ArgumentException) { journal.Record(Activity.InvalidEndpoint); feedback.Text = "Укажите только HTTPS-адрес локального IPv4 без пути и параметров."; }
+        catch (RouterBusyException) { journal.Record(Activity.Overloaded); feedback.Text = "Высокая нагрузка на стенд. Остальные запросы отменены."; }
+        catch (OperationCanceledException) { journal.Record(Activity.Cancelled); feedback.Text = "Чтение остановлено или время ожидания истекло."; }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or
             InvalidOperationException or JsonException or KeyNotFoundException or FormatException)
-        { feedback.Text = "Снимок не получен. Проверьте адрес, сертификат, доступ читателя и формат API."; }
+        { journal.Record(Activity.Unavailable); feedback.Text = "Снимок не получен. Проверьте адрес, сертификат, доступ читателя и формат API."; }
         finally { reading = null; }
     }
 }
