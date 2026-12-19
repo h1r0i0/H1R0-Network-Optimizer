@@ -1,0 +1,33 @@
+6f6cc6b349bb6e1e487cf278b126d0b54b421347
+Python 3.12.14
+test_closed (test_adaptive.AdaptiveTests.test_closed) ... ok
+test_gaming (test_adaptive.AdaptiveTests.test_gaming) ... ok
+test_invalid (test_adaptive.AdaptiveTests.test_invalid) ... ok
+test_thresholds (test_adaptive.AdaptiveTests.test_thresholds) ... ok
+test_denial (test_cgi.Boundary.test_denial) ... ok
+test_policy_parity (test_cgi.Boundary.test_policy_parity) ... ok
+test_denial (test_mock_router.MockTests.test_denial) ... ok
+test_isolation (test_mock_router.MockTests.test_isolation) ... ok
+test_read (test_mock_router.MockTests.test_read) ... ok
+test_default_deny (test_provider_shield.ShieldTests.test_default_deny) ... ok
+test_mutations (test_provider_shield.ShieldTests.test_mutations) ... ok
+test_payload (test_provider_shield.ShieldTests.test_payload) ... ok
+test_reads (test_provider_shield.ShieldTests.test_reads) ... ok
+test_types (test_provider_shield.ShieldTests.test_types) ... ok
+test_corruption (test_rehearsal.Safety.test_corruption) ... ok
+test_denials (test_rehearsal.Safety.test_denials) ... ok
+test_parallel_and_commit (test_rehearsal.Safety.test_parallel_and_commit) ... ok
+test_recovery (test_rehearsal.Safety.test_recovery) ... ok
+test_synthetic (test_scan.Scanner.test_synthetic) ... ok
+test_defaults (test_settings.SettingsTests.test_defaults) ... ok
+test_invalid (test_settings.SettingsTests.test_invalid) ... ok
+test_nonce_sample (test_vault.VaultTests.test_nonce_sample) ... ok
+test_rotation_and_recovery (test_vault.VaultTests.test_rotation_and_recovery) ... ok
+test_tampering (test_vault.VaultTests.test_tampering) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.152s
+
+OK
+No matches in scanned Git objects
+2260 router/api

@@ -1,2 +1,2 @@
-# Checkpoint
-PARTIAL: initial strict read-only policy and tests; no transport, UI, vault, hardware validation or release. Original local policy tests 12/12 passed; new tests must be run independently. Next: import original SPEC/design lock and four reference images from starter ZIP; implement mock transport and WPF/PWA shells, test strict API boundary and resource budgets, then vault with synthetic data. Never connect to live router for mutation. CI manual only until public visibility/quota verified. Handoff branch mirrors this development snapshot.
+# Контрольная точка
+База development 4800852 включает handoff ba67e3b и main a23e632. Сборка и интеграция a6a01e3, дополнительный тест темы указан в evidence/ui.log. Ветка разработки остаётся источником истины. Этап 1 открыт. Следующий шаг в CODEX_HANDOFF.md.
