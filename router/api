@@ -43,6 +43,7 @@ case "${REQUEST_URI:-}" in
         END {if(found!=1)exit 1}' /proc/net/dev) || deny '503 Unavailable'
     ;;
 /api/read_wifi)
+    [ -r /proc/net/wireless ] || deny '503 Unavailable'
     data=$(awk 'NR>2 && $1~/:$/ {active=1}
         END {if(!active)exit 1; print "{\"enabled\":true}"}' /proc/net/wireless) || deny '503 Unavailable'
     ;;
