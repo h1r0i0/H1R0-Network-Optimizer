@@ -30,3 +30,30 @@ var snapshot = await RouterReader.Capture(args[0], identity, CancellationToken.N
 if (snapshot.Ram is <0 or >100 || snapshot.Cpu is <0 or >100)
     throw new Exception("Invalid telemetry");
 Console.WriteLine("PASS .NET reader TLS, origin validation, cancellation and authenticated snapshot");
+var policy = new PollPolicy();
+foreach (var (cpu,ram,min,fast,slow) in new[] {
+    (20,30,0,1,10), (40,20,0,3,20), (37,20,0,3,20), (34,20,0,1,10),
+    (65,20,0,10,60), (60,20,0,10,60), (59,20,0,3,20), (0,80,0,10,60),
+    (0,75,0,10,60), (0,74,0,1,10), (0,10,1,3,20), (0,10,2,10,60)
+})
+    if (policy.Choose(cpu,ram,min) != (fast,slow)) throw new Exception("Polling policy failed");
+try { policy.Choose(1,90,0); throw new Exception("Overload accepted"); }
+catch (RouterBusyException) { }
+try { policy.Choose(double.NaN,20,0); throw new Exception("Invalid load accepted"); }
+catch (System.IO.InvalidDataException) { }
+if (PollPolicy.Rate(5,125005,1) != 1 || PollPolicy.Rate(5,4,1) != null ||
+    PollPolicy.Rate(null,100,1) != null || PollPolicy.Rate(0,100,0) != null)
+    throw new Exception("Invalid LAN rates");
+using var active = new CancellationTokenSource();
+int samples = 0;
+try
+{
+    await RouterReader.Capture(args[0], identity, active.Token, update => {
+        if (update.Download != null || update.Upload != null) throw new Exception("Invalid initial rate");
+        samples++;
+        active.Cancel();
+    });
+    throw new Exception("Monitor ignored cancellation");
+}
+catch (OperationCanceledException) when (active.IsCancellationRequested && samples == 1) { }
+Console.WriteLine("PASS adaptive monitor hysteresis, overload, rate validation, stop during delay");

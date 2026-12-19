@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -14,6 +15,28 @@ namespace H1R0.Network;
 internal sealed record Neighbour(string? name, string ip, string mac);
 internal sealed record RouterSnapshot(double Cpu, double Ram, Neighbour[] Devices,
     bool? Wifi, ulong? Received, ulong? Sent, DateTimeOffset Captured);
+
+internal sealed record RouterUpdate(RouterSnapshot Details, double? Download, double? Upload,
+    int SpeedSeconds, int DetailSeconds);
+
+internal sealed class PollPolicy
+{
+    int level;
+    internal (int Speed, int Details) Choose(double cpu, double ram, int minimum)
+    {
+        if (!double.IsFinite(cpu) || !double.IsFinite(ram) || cpu is <0 or >100 ||
+            ram is <0 or >100 || minimum is <0 or >2) throw new InvalidDataException();
+        if (cpu >= 85 || ram >= 90) throw new RouterBusyException();
+        bool minimal = cpu >= 65 || ram >= 80 || level == 2 && (cpu >= 60 || ram >= 75);
+        bool economy = cpu >= 40 || level >= 1 && cpu >= 35;
+        level = minimal ? 2 : economy ? 1 : 0;
+        return Math.Max(level, minimum) switch { 2 => (10,60), 1 => (3,20), _ => (1,10) };
+    }
+
+    internal static double? Rate(ulong? before, ulong? after, double seconds) =>
+        before.HasValue && after.HasValue && after.Value >= before.Value && seconds > 0 &&
+        double.IsFinite(seconds) ? (after.Value-before.Value)*8e-6/seconds : null;
+}
 
 internal static class RouterReader
 {
@@ -58,7 +81,8 @@ internal static class RouterReader
         return device;
     }
 
-    internal static async Task<RouterSnapshot> Capture(string endpoint, NetworkCredential identity, CancellationToken token)
+    internal static async Task<RouterSnapshot> Capture(string endpoint, NetworkCredential identity, CancellationToken token,
+        Action<RouterUpdate>? report = null, int minimum = 0)
     {
         var origin = Endpoint(endpoint);
         var credentials = new CredentialCache();
@@ -73,23 +97,50 @@ internal static class RouterReader
         };
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         client.DefaultRequestHeaders.Referrer = origin;
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(8));
-        token = deadline.Token;
-        using var health = await Read(client, "/api/read_health", false, token);
-        double cpu = Percent(health!.RootElement, "cpu"), ram = Percent(health.RootElement, "ram");
-        if (cpu >= 85 || ram >= 90) throw new RouterBusyException();
-        using var list = await Read(client, "/api/read_devices", false, token);
-        if (list!.RootElement.GetArrayLength() > 256) throw new InvalidDataException();
-        var devices = list.RootElement.Deserialize<Neighbour[]>() ?? throw new InvalidDataException();
-        foreach (var device in devices) Validate(device);
-        using var wifi = await Read(client, "/api/read_wifi", true, token);
-        using var status = await Read(client, "/api/read_status", true, token);
-        if (status != null && status.RootElement.GetProperty("scope").GetString() != "lan")
-            throw new InvalidDataException();
-        return new RouterSnapshot(cpu, ram, devices, wifi?.RootElement.GetProperty("enabled").GetBoolean(),
-            status?.RootElement.GetProperty("rx_bytes").GetUInt64(),
-            status?.RootElement.GetProperty("tx_bytes").GetUInt64(), DateTimeOffset.Now);
+        var clock = Stopwatch.StartNew();
+        var policy = new PollPolicy();
+        RouterSnapshot? previous = null;
+        double last = 0, nextDetails = 0;
+        (int Speed, int Details) cadence = (10, 60);
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(8));
+            var request = deadline.Token;
+            var details = previous;
+            if (details == null || clock.Elapsed.TotalSeconds >= nextDetails)
+            {
+                using var health = await Read(client, "/api/read_health", false, request);
+                double cpu = Percent(health!.RootElement, "cpu"), ram = Percent(health.RootElement, "ram");
+                cadence = policy.Choose(cpu, ram, minimum);
+                using var list = await Read(client, "/api/read_devices", false, request);
+                if (list!.RootElement.GetArrayLength() > 256) throw new InvalidDataException();
+                var devices = list.RootElement.Deserialize<Neighbour[]>() ?? throw new InvalidDataException();
+                foreach (var device in devices) Validate(device);
+                using var wifi = await Read(client, "/api/read_wifi", true, request);
+                details = new RouterSnapshot(cpu, ram, devices, wifi?.RootElement.GetProperty("enabled").GetBoolean(),
+                    null, null, DateTimeOffset.Now);
+                nextDetails = clock.Elapsed.TotalSeconds + cadence.Details;
+            }
+            using var status = await Read(client, "/api/read_status", true, request);
+            if (status != null && status.RootElement.GetProperty("scope").GetString() != "lan")
+                throw new InvalidDataException();
+            var snapshot = details with {
+                Received = status?.RootElement.GetProperty("rx_bytes").GetUInt64(),
+                Sent = status?.RootElement.GetProperty("tx_bytes").GetUInt64()
+            };
+            request.ThrowIfCancellationRequested();
+            if (report is null) return snapshot;
+            double now = clock.Elapsed.TotalSeconds;
+            int delay = status == null ? 10 : cadence.Speed;
+            report(new RouterUpdate(snapshot,
+                PollPolicy.Rate(previous?.Received, snapshot.Received, now-last),
+                PollPolicy.Rate(previous?.Sent, snapshot.Sent, now-last), delay, cadence.Details));
+            previous = snapshot;
+            last = now;
+            await Task.Delay(TimeSpan.FromSeconds(delay), token);
+        }
     }
 }
 
