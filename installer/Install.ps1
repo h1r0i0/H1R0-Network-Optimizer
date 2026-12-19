@@ -24,6 +24,12 @@ foreach ($name in $files) {
     if (!(Test-Path -LiteralPath (Join-Path $Source $name) -PathType Leaf)) { throw "Missing $name in publish directory" }
 }
 if (Test-Path -LiteralPath $Destination) {
+    if ((Get-Item -LiteralPath $Destination -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw 'Linked installation directory'
+    }
+    if (Get-ChildItem -LiteralPath $Destination -Filter '.install-*' -Force) {
+        throw 'Unfinished installation. Inspect recovery files before retrying.'
+    }
     if ((Get-ChildItem -LiteralPath $Destination -Force) -and !(Test-Path -LiteralPath $exe -PathType Leaf)) {
         throw 'Choose an empty folder or an existing H1R0.Network installation'
     }
@@ -34,9 +40,6 @@ if (Test-Path -LiteralPath $Destination) {
 if (Get-Process -Name 'H1R0.Network' -ErrorAction SilentlyContinue) { throw 'Close H1R0.Network first' }
 [IO.Directory]::CreateDirectory($Destination) | Out-Null
 $root = if ($Portable) { $Destination } else { Join-Path $env:LOCALAPPDATA 'H1R0.Network' }
-foreach ($sub in 'Data','Cache') {
-    [IO.Directory]::CreateDirectory((Join-Path $root $sub)) | Out-Null
-}
 $work = Join-Path $Destination ('.install-' + [guid]::NewGuid())
 [IO.Directory]::CreateDirectory($work) | Out-Null
 $changed = @()
@@ -53,7 +56,8 @@ try {
         if ((Get-FileHash -LiteralPath $staged).Hash -ne $hashes.$name) { throw "Invalid $name" }
         $target = Join-Path $Destination $name
         if (Test-Path -LiteralPath $target) {
-            if ((Get-Item -LiteralPath $target).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked target' }
+            if (!(Test-Path -LiteralPath $target -PathType Leaf)) { throw "Invalid target $name" }
+            if ((Get-Item -LiteralPath $target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked target' }
             Copy-Item -LiteralPath $target -Destination "$staged.old"
         }
     }
@@ -81,6 +85,9 @@ try {
 } finally {
     if ($clean) { Remove-Item -LiteralPath $work -Recurse -Force }
     else { Write-Warning "Recovery files retained in $work" }
+}
+foreach ($sub in 'Data','Cache') {
+    [IO.Directory]::CreateDirectory((Join-Path $root $sub)) | Out-Null
 }
 if ($Shortcut) {
     $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'H1R0.Network.lnk'
