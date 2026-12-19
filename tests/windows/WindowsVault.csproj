@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../desktop/VaultEnvelope.cs" Link="VaultEnvelope.cs" />
+    <Compile Include="../../desktop/PreferenceVault.cs" Link="PreferenceVault.cs" />
+  </ItemGroup>
+</Project>

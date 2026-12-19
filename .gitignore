@@ -11,3 +11,6 @@ secrets/
 *.uci
 bin/
 obj/
+
+*.h1vault*
+*.dpapi

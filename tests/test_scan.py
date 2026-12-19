@@ -8,4 +8,6 @@ class Scanner(unittest.TestCase):
             self.assertTrue(PATTERN.search(prefix + b'A' * 40))
         self.assertTrue(PATTERN.search(b'password=' + b'"' + b'x'*10 + b'"'))
         self.assertTrue(FORBIDDEN.search(b'example/config.uci'))
+        for path in (b"keys/test.dpapi", b"appearance.h1vault.previous"):
+            self.assertTrue(FORBIDDEN.search(path))
         self.assertFalse(PATTERN.search(b'password=None'))
