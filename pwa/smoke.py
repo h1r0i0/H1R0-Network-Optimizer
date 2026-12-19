@@ -33,6 +33,8 @@ with sync_playwright() as pw:
                 page.screenshot(path=f"evidence/{width}-{theme}-{tab}.png")
             page.click("#quick")
     page.locator("nav button").first.click()
+    page.evaluate("() => {for(let i=0;i<100;i++)document.querySelector(\"#quick\").click()}")
+    assert page.evaluate("document.querySelector(\"#mode\").selectedIndex === 2")
     page.check("#gaming")
     page.get_by_text("Интервал опроса · 3 с",exact=False).wait_for(timeout=2000)
     page.goto("http://network.invalid/")
