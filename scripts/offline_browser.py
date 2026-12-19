@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(
     context.load_cert_chain(cert, key)
     server.socket = context.wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    browser = pw.chromium.launch(executable_path='/usr/bin/chromium')
+    browser = pw.chromium.launch(args=['--ignore-certificate-errors'], executable_path='/usr/bin/chromium')
     session = browser.new_context(ignore_https_errors=True)
     page = session.new_page()
     page.set_default_timeout(6000)

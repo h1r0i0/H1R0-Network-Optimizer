@@ -3,6 +3,8 @@
 param(
     [string] $Destination,
     [switch] $Portable,
+    [switch] $Shortcut,
+    [Parameter(Mandatory)][ValidatePattern("^[0-9a-fA-F]{64}$")][string] $ManifestHash,
     [string] $Source = (Join-Path $PSScriptRoot "publish")
 )
 $ErrorActionPreference = 'Stop'
@@ -35,8 +37,57 @@ $root = if ($Portable) { $Destination } else { Join-Path $env:LOCALAPPDATA 'H1R0
 foreach ($sub in 'Data','Cache') {
     [IO.Directory]::CreateDirectory((Join-Path $root $sub)) | Out-Null
 }
-if ($Portable) { [IO.File]::WriteAllText($marker,'portable') }
-foreach ($name in $files) {
-    Copy-Item -LiteralPath (Join-Path $Source $name) -Destination $Destination -Force
+$work = Join-Path $Destination ('.install-' + [guid]::NewGuid())
+[IO.Directory]::CreateDirectory($work) | Out-Null
+$changed = @()
+$markerCreated = $false
+$clean = $true
+try {
+    $manifest = Join-Path $work 'checksums.json'
+    Copy-Item -LiteralPath (Join-Path $Source 'checksums.json') -Destination $manifest
+    if ((Get-FileHash -LiteralPath $manifest).Hash -ne $ManifestHash) { throw 'Manifest mismatch' }
+    $hashes = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
+    foreach ($name in $files) {
+        $staged = Join-Path $work $name
+        Copy-Item -LiteralPath (Join-Path $Source $name) -Destination $staged
+        if ((Get-FileHash -LiteralPath $staged).Hash -ne $hashes.$name) { throw "Invalid $name" }
+        $target = Join-Path $Destination $name
+        if (Test-Path -LiteralPath $target) {
+            if ((Get-Item -LiteralPath $target).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked target' }
+            Copy-Item -LiteralPath $target -Destination "$staged.old"
+        }
+    }
+    if ($Portable -and !(Test-Path -LiteralPath $marker)) {
+        New-Item -ItemType File -Path $marker | Out-Null
+        $markerCreated = $true
+    }
+    foreach ($name in $files) {
+        $target = Join-Path $Destination $name
+        $changed += $name
+        Copy-Item -LiteralPath (Join-Path $work $name) -Destination $target -Force
+        if ((Get-FileHash -LiteralPath $target).Hash -ne $hashes.$name) { throw 'Copy failed' }
+    }
+} catch {
+    $clean = $false
+    foreach ($name in $changed) {
+        $old = Join-Path $work "$name.old"
+        $target = Join-Path $Destination $name
+        if (Test-Path -LiteralPath $old) { Copy-Item -LiteralPath $old -Destination $target -Force }
+        elseif (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target }
+    }
+    if ($markerCreated) { Remove-Item -LiteralPath $marker }
+    $clean = $true
+    throw
+} finally {
+    if ($clean) { Remove-Item -LiteralPath $work -Recurse -Force }
+    else { Write-Warning "Recovery files retained in $work" }
+}
+if ($Shortcut) {
+    $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'H1R0.Network.lnk'
+    if (!(Test-Path -LiteralPath $link)) {
+        $item = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+        $item.TargetPath = $exe
+        $item.Save()
+    }
 }
 Write-Output "Installed $exe"
