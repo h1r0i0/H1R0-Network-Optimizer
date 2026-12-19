@@ -6,3 +6,5 @@ Linux, Python 3.10+, зависимости requirements.txt. Из корня з
 В pwa выполнить `tsc --strict --noEmit --target es2022 app.ts` с TypeScript 5.9.3, `node build.mjs`, затем `python smoke.py`, `python recovery.py` и `python accessibility.py`. Chromium проверяет стили с увеличенным корневым размером шрифта. Проверка системного масштабирования Safari проводится отдельно.
 
 Стенд авторизации и проверка транспорта обоих клиентов описаны в docs/UHTTPD_LAB.md.
+
+Для второго движка установить WebKit своей версии Playwright. В каталоге pwa запустить последовательно smoke.py, accessibility.py и recovery.py с H1R0_BROWSER=webkit. По умолчанию выбран Chromium. Скрипты сохраняют снимки в pwa/evidence/<движок>. Та же переменная действует для scripts/offline_browser.py и scripts/uhttpd_lab.py. На Linux нужны зависимости WPE. Настройки is_mobile и has_touch используются в тестах интерфейса. Они не воспроизводят Safari целиком.
