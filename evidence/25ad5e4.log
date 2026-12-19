@@ -1,0 +1,11 @@
+25ad5e438dccf1739089079be449113da0d06aff
+156.0.8078.79 CGI health, denial and static cache passed 7
+Offline navigation and no cached health passed
+PASS 32 views, gaming, HTTP refusal
+PASS retry intervals, exhaustion, access denial, overload, invalid telemetry, recovery, pagehide
+PASS 6 color schemes, minimum sampled contrast 4.809 reduced motion
+PASS 200% root text, 16 views without outer overflow
+56f17558320445b0c7377f111730948997e4a8a19f78a99e4bc045189921e9ec  ../H1R0-lab-25ad5e4.zip
+No errors detected in compressed data of ../H1R0-lab-25ad5e4.zip.
+PWA deflate bytes 50200
+Manifest SHA256 32bc3e2151f938c4386c241479ab352ae0b66897802d26348d1707e073482d1c
