@@ -2,6 +2,7 @@
 import base64
 import http.client
 import json
+import os
 from pathlib import Path
 import secrets
 import socket
@@ -97,6 +98,9 @@ def main(root):
         check(403, '/api/read_health?extra=1')
         check(404, '/api/wan')
         print('PASS site, content, method, query and route restrictions')
+        subprocess.run(['dotnet','tests/router/bin/Release/net8.0/Router.dll',origin],
+                       input=password, text=True, check=True, timeout=15,
+                       env={**os.environ,'SSL_CERT_FILE':str(root/'cert')})
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path='/usr/bin/chromium')
             page = browser.new_page(ignore_https_errors=True, http_credentials={

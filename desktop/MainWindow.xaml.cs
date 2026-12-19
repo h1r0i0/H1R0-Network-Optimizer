@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Fit();
+        ForgetSnapshot();
         SourceInitialized += (_,_) => Fit();
         LocationChanged += (_,_) => Fit();
         DpiChanged += (_,_) => Dispatcher.BeginInvoke(Fit);
@@ -61,7 +62,7 @@ public partial class MainWindow : Window
         clock.Tick += (_,_) => Theme();
         StateChanged += (_,_) => Schedule();
         IsVisibleChanged += (_,_) => Schedule();
-        Closed += (_,_) => { probe?.Cancel(); timer.Stop(); clock.Stop(); process.Dispose(); };
+        Closed += (_,_) => { reading?.Cancel(); probe?.Cancel(); timer.Stop(); clock.Stop(); process.Dispose(); };
         Navigate(0);
     }
 
@@ -75,6 +76,7 @@ public partial class MainWindow : Window
 
     void Navigate(int index)
     {
+        reading?.Cancel();
         probe?.Cancel();
         page = index;
         foreach (Button item in Rail.Children)
@@ -90,7 +92,7 @@ public partial class MainWindow : Window
         Scroll.ScrollToTop();
         if (index is >0 and <6)
         {
-            string[] info = ["", "Список подключённых устройств недоступен.", "Состояние Wi-Fi неизвестно.",
+            string[] info = ["", "Для чтения таблицы ARP откройте OpenWrt.", "Для чтения состояния интерфейса откройте OpenWrt.",
                 "Профили очередей требуют испытаний с проверкой задержки и скорости.",
                 "Ревизия R4A и версия прошивки неизвестны.",
                 "Provider Shield · роутер только для чтения."];
@@ -99,6 +101,8 @@ public partial class MainWindow : Window
             Details.Children.Add(new TextBlock { Text=info[index]+" Изменения заблокированы до проверки отката на стенде и явного согласия.", Margin=new Thickness(4,4,4,16) });
             foreach (var label in locked[index]) Details.Children.Add(new Button { Content=label, IsEnabled=false });
         }
+        RouterSummary(index);
+        if (page == 4) RouterPanel();
         if (page == 3) ShowDiagnostics();
         if (page == 5) ShowVault();
         if (page == 6)
@@ -152,7 +156,7 @@ public partial class MainWindow : Window
     {
         timer.Stop();
         clock.Stop();
-        if (!IsVisible || WindowState==WindowState.Minimized) { probe?.Cancel(); Reset(); return; }
+        if (!IsVisible || WindowState==WindowState.Minimized) { reading?.Cancel(); probe?.Cancel(); Reset(); return; }
         clock.Start();
         if (page!=0 || interval==3) { Reset(); return; }
         timer.Interval = TimeSpan.FromSeconds(new[] {1,3,10}[interval]);

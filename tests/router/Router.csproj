@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../desktop/ClientChecks.cs" Link="ClientChecks.cs" />
+    <Compile Include="../../desktop/RouterReader.cs" Link="RouterReader.cs" />
+  </ItemGroup>
+</Project>
