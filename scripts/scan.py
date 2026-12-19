@@ -7,7 +7,7 @@ PATTERN = re.compile(
     rb'-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|'
     rb'(?:gh[pousr]_|github_pat_|sk-proj-)[a-zA-Z0-9_-]{20,}|AKIA[A-Z0-9]{16}|'
     rb'(?i:\b(?:password|passwd|secret|token|api_key)\b[\x22\x27]?\s*[:=]\s*[\x22\x27][^\x22\x27\r\n]{8,})')
-FORBIDDEN = re.compile(rb'(?i)(?:^|/)(?:backups|secrets)/|(?:\.env(?:\..*)?|\.(?:pem|pfx|key|p12|uci|dpapi|h1vault(?:\..*)?))$')
+FORBIDDEN = re.compile(rb'(?i)(?:^|/)(?:backups|secrets)/|(?:\.env(?:\..*)?|\.(?:pem|pfx|key|p12|uci|dpapi|h1key|h1vault(?:\..*)?))$')
 
 
 def git(*args):

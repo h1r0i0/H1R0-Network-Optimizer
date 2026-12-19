@@ -47,3 +47,28 @@ journal.Record(Activity.Stopped);
 var lines = journal.Lines();
 if (lines.Length != 100 || !lines[0].EndsWith("отменено") || !lines[99].EndsWith("запущена"))
     throw new Exception("Bounded log order");
+if (decoded.Length == 3)
+{
+    char[] phrase = Console.ReadLine()!.ToCharArray();
+    var portable = VaultEnvelope.Seal(key, new byte[] {3,1,2}, "H1R0/desktop/preferences/v1"u8);
+    Console.WriteLine(Convert.ToBase64String(portable));
+    Console.WriteLine(Convert.ToBase64String(RecoveryKey.Wrap(phrase, key, portable)));
+    var wrapped = RecoveryKey.Wrap(phrase, key, blob);
+    if (!RecoveryKey.Unwrap(phrase, wrapped, blob).AsSpan().SequenceEqual(key))
+        throw new Exception("Recovery key mismatch");
+    void MustReject(char[] input, byte[] file, byte[] record)
+    {
+        try { RecoveryKey.Unwrap(input, file, record); throw new Exception("Invalid recovery accepted"); }
+        catch (CryptographicException) { }
+    }
+    MustReject(phrase[..8], wrapped, blob);
+    MustReject(phrase, wrapped[..^1], blob);
+    MustReject(phrase, wrapped, VaultEnvelope.Seal(key, decoded, context));
+    wrapped[^1] ^= 1;
+    MustReject(phrase, wrapped, blob);
+    wrapped[^1] ^= 1;
+    phrase[0] = '!';
+    MustReject(phrase, wrapped, blob);
+    Array.Clear(phrase);
+    Console.Error.WriteLine("PASS recovery envelope, wrong passphrase, substituted backup and file corruption");
+}

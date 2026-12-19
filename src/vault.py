@@ -62,3 +62,26 @@ class Vault:
         if replacement.restore(updated, context) != clear:
             raise VaultError('Rotation verification failed')
         return updated
+
+
+def recover_preferences(blob: bytes, recovery: bytes, passphrase: str) -> tuple[int, int, int]:
+    """Recover only desktop preference indices supplied by an authorized caller."""
+    from hashlib import pbkdf2_hmac, sha256
+
+    if (type(blob) is not bytes or len(blob) != HEADER + 16 + 3 or
+            type(recovery) is not bytes or len(recovery) != 22 + HEADER + 16 + 32 or
+            not recovery.startswith(b'H1R0K\x01') or type(passphrase) is not str):
+        raise VaultError('Invalid recovery input')
+    try:
+        phrase = passphrase.encode('utf-8')
+    except UnicodeError:
+        raise VaultError('Invalid recovery phrase') from None
+    if not 16 <= len(phrase) <= 1024:
+        raise VaultError('Invalid recovery phrase')
+    prefix = recovery[:22]
+    derived = pbkdf2_hmac('sha256', phrase, prefix[6:], 600_000, dklen=32)
+    key = Vault(derived).restore(recovery[22:], prefix + sha256(blob).digest())
+    mode, palette, interval = Vault(key).restore(blob, b'H1R0/desktop/preferences/v1')
+    if mode > 3 or palette > 2 or interval > 3:
+        raise VaultError('Invalid preferences')
+    return mode, palette, interval

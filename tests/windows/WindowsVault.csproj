@@ -7,6 +7,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../desktop/RecoveryKey.cs" Link="RecoveryKey.cs" />
     <Compile Include="../../desktop/VaultEnvelope.cs" Link="VaultEnvelope.cs" />
     <Compile Include="../../desktop/PreferenceVault.cs" Link="PreferenceVault.cs" />
   </ItemGroup>

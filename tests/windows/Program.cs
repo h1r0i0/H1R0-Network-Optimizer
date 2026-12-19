@@ -30,11 +30,19 @@ try
     Expect(false, [1,2,3]);
     using (File.Open(file + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         Denied(() => vault.Backup([1,1,1]));
+    char[] phrase = Convert.ToHexString(RandomNumberGenerator.GetBytes(18)).ToCharArray();
+    string recovery = Path.Combine(root.FullName, "copy.h1key");
+    vault.ExportKey(recovery, phrase);
+    Denied(() => vault.ExportKey(recovery, phrase));
+    Denied(() => PreferenceVault.Recover(file + ".previous", recovery, phrase));
     byte[] blob = File.ReadAllBytes(file);
     string key = Path.Combine(keys, Convert.ToHexString(SHA256.HashData(blob)) + ".dpapi");
     byte[] wrapped = File.ReadAllBytes(key);
     File.WriteAllBytes(key, new byte[wrapped.Length]);
     Denied(() => vault.Restore(false));
+    if (!PreferenceVault.Recover(file, recovery, phrase).AsSpan().SequenceEqual(new byte[] {1,2,3}))
+        throw new Exception("Recovery failed without local key");
+    Array.Clear(phrase);
     File.WriteAllBytes(key, wrapped);
     blob[^1] ^= 1;
     File.WriteAllBytes(file, blob);

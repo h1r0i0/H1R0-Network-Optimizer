@@ -8,7 +8,7 @@ namespace H1R0.Network;
 internal enum Activity
 {
     Locked, Reading, Received, InvalidEndpoint, Overloaded, Cancelled, Unavailable, Forgotten,
-    Measuring, Measured, NoReply, MeasurementFailed, Stopped, Backup, Restored, VaultFailure, PreferencesTemporary
+    Measuring, Measured, NoReply, MeasurementFailed, Stopped, Backup, Exported, Restored, VaultFailure, PreferencesTemporary
 }
 
 internal sealed class SessionLog
@@ -44,6 +44,7 @@ internal sealed class SessionLog
         Activity.MeasurementFailed => "Измерение недоступно",
         Activity.Stopped => "Измерение отменено",
         Activity.Backup => "Копия настроек создана и проверена",
+        Activity.Exported => "Ключ восстановления сохранён и проверен",
         Activity.Restored => "Настройки клиента восстановлены в сеансе",
         Activity.VaultFailure => "Операция с копией отклонена",
         Activity.PreferencesTemporary => "Не удалось сохранить настройки на диск",

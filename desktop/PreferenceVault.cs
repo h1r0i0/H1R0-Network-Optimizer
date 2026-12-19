@@ -31,17 +31,50 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
         output.Flush(true);
     }
 
+    byte[] LocalKey(byte[] blob)
+    {
+        byte[] wrapped = ReadLimited(KeyFile(blob), 16384);
+        return ProtectedData.Unprotect(wrapped, Context.ToArray(), DataProtectionScope.CurrentUser);
+    }
+
+    static byte[] Verify(byte[] key, byte[] blob)
+    {
+        byte[] data = VaultEnvelope.Open(key, blob, Context);
+        if (data is not [<= 3, <= 2, <= 3]) throw new InvalidDataException();
+        return data;
+    }
+
     byte[] Decode(string path)
     {
         var blob = ReadLimited(path, VaultEnvelope.Overhead + 3);
-        byte[] wrapped = ReadLimited(KeyFile(blob), 16384);
-        byte[] key = ProtectedData.Unprotect(wrapped, Context.ToArray(), DataProtectionScope.CurrentUser);
+        byte[] key = LocalKey(blob);
+        try { return Verify(key, blob); }
+        finally { CryptographicOperations.ZeroMemory(key); }
+    }
+
+    internal void ExportKey(string destination, ReadOnlySpan<char> passphrase)
+    {
+        using var guard = new FileStream(current + ".lock", FileMode.OpenOrCreate,
+            FileAccess.ReadWrite, FileShare.None);
+        var blob = ReadLimited(current, VaultEnvelope.Overhead + 3);
+        byte[] key = LocalKey(blob);
         try
         {
-            byte[] data = VaultEnvelope.Open(key, blob, Context);
-            if (data is not [<= 3, <= 2, <= 3]) throw new InvalidDataException();
-            return data;
+            var data = Verify(key, blob);
+            var file = RecoveryKey.Wrap(passphrase, key, blob);
+            WriteNew(destination, file);
+            if (!CryptographicOperations.FixedTimeEquals(data, Recover(current, destination, passphrase)))
+                throw new CryptographicException();
         }
+        finally { CryptographicOperations.ZeroMemory(key); }
+    }
+
+    internal static byte[] Recover(string backup, string recovery, ReadOnlySpan<char> passphrase)
+    {
+        var blob = ReadLimited(backup, VaultEnvelope.Overhead + 3);
+        var file = ReadLimited(recovery, RecoveryKey.Length);
+        byte[] key = RecoveryKey.Unwrap(passphrase, file, blob);
+        try { return Verify(key, blob); }
         finally { CryptographicOperations.ZeroMemory(key); }
     }
 
