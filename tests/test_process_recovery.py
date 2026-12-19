@@ -7,15 +7,20 @@ import unittest
 from unittest.mock import patch
 
 from src.rehearsal import Rehearsal
-from src.vault import Vault
+from src.vault import Vault, VaultError
 
 
-def stage_and_exit(directory, key, ready, release):
+def request_and_exit(channel):
+    channel.send_bytes(b'1')
+    if not channel.poll(4) or len(channel.recv_bytes(32)) != 32:
+        raise RuntimeError('No acknowledgement')
+    os._exit(17)  # Only this synthetic client exits. It never has the vault key.
+
+
+def observer(directory, key, ready, channel):
     lab = Rehearsal(directory, Vault(key), timeout=1)
-    lab.start(1, online=True, dns=True, memory_ok=True)
     ready.set()
-    release.wait(5)
-    os._exit(17)  # Deliberately skip all client cleanup in this child only.
+    lab.serve_once(channel, online=True, dns=True, memory_ok=True)
 
 
 def supervise(directory, key, ready, boot):
@@ -42,16 +47,46 @@ class ProcessRecovery(unittest.TestCase):
         return child
 
     def test_abrupt_exit(self):
-        release = self.ctx.Event()
-        client = self.launch(stage_and_exit, release)
-        self.assertEqual(self.lab.load()['current'], 1)
-        watchdog = self.launch(supervise, False)
-        release.set()
+        sender, receiver = self.ctx.Pipe()
+        watchdog = self.launch(observer, receiver)
+        receiver.close()
+        client = self.ctx.Process(target=request_and_exit, args=(sender,))
+        client.start()
+        self.addCleanup(client.join, 5)
+        sender.close()
         client.join(3)
         self.assertEqual(client.exitcode, 17)
         watchdog.join(5)
         self.assertEqual(watchdog.exitcode, 0)
         self.assertEqual(self.lab.load(), dict(current=10, pending=None))
+
+    def test_no_observer_no_stage(self):
+        sender, receiver = self.ctx.Pipe()
+        with sender:
+            receiver.close()
+            with self.assertRaises(OSError):
+                sender.send_bytes(b'1')
+        self.assertFalse(self.lab.state.exists())
+
+    def test_observer_rejects_bad_request(self):
+        sender, receiver = self.ctx.Pipe()
+        with sender:
+            sender.send_bytes(b'99')
+            with self.assertRaises(PermissionError):
+                self.lab.serve_once(receiver, online=True, dns=True, memory_ok=True)
+        self.assertFalse(self.lab.state.exists())
+
+    def test_lost_key_or_corrupt_record_fails_closed(self):
+        self.lab.start(3, online=True, dns=True, memory_ok=True)
+        saved = self.lab.state.read_bytes()
+        other = Rehearsal(self.directory, Vault(os.urandom(32)))
+        with self.assertRaises(VaultError):
+            other.supervise(boot=True)
+        self.assertEqual(self.lab.state.read_bytes(), saved)
+        self.lab.state.write_bytes(saved[:-1])
+        with self.assertRaises(VaultError):
+            self.lab.supervise(boot=True)
+        self.assertEqual(self.lab.state.read_bytes(), saved[:-1])
 
     def test_boot_after_lock_contention(self):
         self.lab.start(3, online=True, dns=True, memory_ok=True)

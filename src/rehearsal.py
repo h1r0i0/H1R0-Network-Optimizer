@@ -132,3 +132,25 @@ class Rehearsal:
                     return result
             time.sleep(.1)
         raise TimeoutError('Recovery not confirmed')
+
+    def serve_once(self, channel, *, online, dns, memory_ok):
+        """Lab observer owns staging. The client can request only an interval.
+
+        The private pipe carries bounded bytes, never commands, paths or keys.
+        Return the capability only after durable staging. If the reply is lost,
+        the observer still supervises expiry.
+        """
+        try:
+            if not channel.poll(2):
+                raise TimeoutError('No stage request')
+            choice = channel.recv_bytes(2)
+            if choice not in (b'1', b'3', b'10'):
+                raise PermissionError('Unknown interval')
+            token = self.start(int(choice), online=online, dns=dns, memory_ok=memory_ok)
+            try:
+                channel.send_bytes(token.encode('ascii'))
+            except OSError:
+                pass
+            return self.supervise()
+        finally:
+            channel.close()
