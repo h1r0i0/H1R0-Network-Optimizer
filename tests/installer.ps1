@@ -81,6 +81,14 @@ try {
     Assert-Version 'v3'
     if ([IO.File]::ReadAllText($prefs) -ne '211') { throw 'Preferences lost in repair' }
     'PASS client cannot launch after interruption, untrusted repair rejected, trusted repair keeps data'
+    & (Join-Path $PSScriptRoot '../installer/Uninstall.ps1') -Destination $targetDir -Confirm:$false
+    foreach ($name in $files) {
+        if (Test-Path -LiteralPath (Join-Path $targetDir $name)) { throw 'Application file left behind' }
+    }
+    & $install @argsMap -ManifestHash $third | Out-Null
+    Assert-Version 'v3'
+    if ([IO.File]::ReadAllText($prefs) -ne '211') { throw 'Preferences lost in reinstall' }
+    'PASS portable uninstall and reinstall with retained preferences'
     'PASS invalid manifest, retry, tampered DLL, mid-copy rollback, update and preferences'
 } finally {
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }

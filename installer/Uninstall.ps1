@@ -11,11 +11,13 @@ try {
     $root = [IO.Path]::GetFullPath($Destination)
     $exe = Join-Path $root 'H1R0.Network.exe'
     if ($root.StartsWith('\\') -or !(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Invalid installation' }
+    if ((Get-Item -LiteralPath $root -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked installation directory' }
     if (Get-ChildItem -LiteralPath $root -Filter '.install-*' -Force) { throw 'Repair incomplete installation first' }
     if (Get-Process -Name 'H1R0.Network' -ErrorAction SilentlyContinue) { throw 'Close client first' }
     if ($PSCmdlet.ShouldProcess($root,'Remove H1R0.Network files, retaining Data and Cache')) {
-        $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'H1R0.Network.lnk'
-        if (Test-Path -LiteralPath $link) {
+        $programs = [Environment]::GetFolderPath('Programs')
+        $link = if ($programs) { Join-Path $programs 'H1R0.Network.lnk' }
+        if ($link -and (Test-Path -LiteralPath $link)) {
             $item = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
             if ($item.TargetPath -eq $exe) { Remove-Item -LiteralPath $link }
         }

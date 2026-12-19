@@ -48,8 +48,15 @@ try {
             }
         }
         $installed = Test-Path -LiteralPath $exe -PathType Leaf
-        if ($entries.Count -and !$installed -and !$pending.Count) {
-            throw 'Choose an empty folder or an existing H1R0.Network installation'
+        foreach ($entry in $entries) {
+            $retained = ($Portable -and $entry.Name -in @('Data','Cache')) -or
+                ($entry.Name -match '^\.recovered-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')
+            if ($retained -and (!$entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+                throw 'Invalid retained directory'
+            }
+            if (!$installed -and !$pending.Count -and !$retained) {
+                throw 'Choose an empty folder or an existing H1R0.Network installation'
+            }
         }
         if (($installed -or $pending.Count) -and ((Test-Path -LiteralPath $marker) -ne $Portable.IsPresent)) {
             throw 'Use the same portable mode as the installed copy'
