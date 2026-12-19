@@ -77,13 +77,17 @@ function speeds(data:any){
   put("chart",(data?.scope==="lan"?"LAN · ":"")+(historyPoints.length>1?"60 секунд · до "+Math.ceil(peak)+" Мбит/с":"Недостаточно замеров"))
 }
 
+class TemporaryFailure extends Error {}
 async function read(path:"status"|"devices"|"health"|"wifi",signal:AbortSignal){
   const response=await fetch("/api/read_"+path,{signal,cache:"no-store",mode:"same-origin",redirect:"error"})
+    .catch(()=>{throw new TemporaryFailure()})
+  if(response.status===503 && path==="wifi")return null
+  if([502,503,504].includes(response.status))throw new TemporaryFailure()
   if(!response.ok)throw Error()
   return response.json()
 }
 let timer=0,controller:AbortController|undefined
-let previous=0
+let previous=0,retries=0,recovering=false
 let nextDetail=0,interval=10,paused=false
 function stop(){
   clearTimeout(timer)
@@ -93,6 +97,7 @@ function stop(){
 function pause(reason:string){
   stop()
   paused=true
+  recovering=false
   speeds(null)
   put("status","Нет данных о подключении")
   put("info",reason)
@@ -100,6 +105,19 @@ function pause(reason:string){
   put("wifi","Нет данных")
   put("health","Нет данных")
   el("retry").hidden=false
+}
+function reconnect(){
+  const delay=[3,10,30][retries]
+  if(!delay)return pause("Нет связи · повторите вручную")
+  pause("Нет связи · повтор через "+delay+" с")
+  retries++
+  recovering=true
+  timer=window.setTimeout(resume,delay*1000)
+}
+function resume(){
+  if(document.hidden)return
+  paused=recovering=false
+  refresh()
 }
 async function poll(){
   if(document.hidden||paused)return
@@ -110,6 +128,7 @@ async function poll(){
   try {
     if(performance.now()>=nextDetail){
       const {cpu,ram}=await read("health",request.signal)
+      if(request!==controller)return
       if(![cpu,ram].every(n=>Number.isFinite(n)&&n>=0&&n<=100))throw Error()
       if(cpu>=85||ram>=90)return pause("Перегрузка · опрос остановлен")
       const minimal=cpu>=65||ram>=80||(previous===2&&(cpu>=60||ram>=75))
@@ -118,8 +137,9 @@ async function poll(){
       const [fast,slow]=minimal?[10,60]:gaming.checked||economy?[3,20]:[1,10]
       interval=fast
       nextDetail=performance.now()+slow*1000
-      const [devices,wifi]=await Promise.all([read("devices",request.signal),read("wifi",request.signal).catch(()=>null)])
+      const [devices,wifi]=await Promise.all([read("devices",request.signal),read("wifi",request.signal)])
       if(request!==controller)return
+      if(!Array.isArray(devices)||devices.length>256)throw Error()
       put("health","CPU "+cpu+"% · RAM "+ram+"%")
       put("wifi",typeof wifi?.enabled==="boolean"?wifi.enabled?"Включён":"Выключен":"Нет данных")
       put("devices",Array.isArray(devices)?devices.length?"":"Нет устройств":"Нет данных")
@@ -133,12 +153,16 @@ async function poll(){
     }
     const data=await read("status",request.signal)
     if(request!==controller)return
+    if(![data?.rx_bytes,data?.tx_bytes].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error()
+    retries=0
     put("status",typeof data?.connected==="boolean"?data.connected?"Подключён":"Отключён":"Подключение неизвестно")
     put("info",(data?.simulated?"Демо · ":"")+"Интервал опроса · "+interval+" с · только чтение")
     speeds(data)
     timer=window.setTimeout(poll,interval*1000)
-  } catch {
-    if(request===controller)pause("API недоступен · опрос остановлен")
+  } catch (error) {
+    if(request!==controller)return
+    if(error instanceof TemporaryFailure || request.signal.aborted)reconnect()
+    else pause("Проверьте доступ и формат данных API")
   } finally {clearTimeout(timeout)}
 }
 function refresh(){
@@ -147,11 +171,15 @@ function refresh(){
   nextDetail=0
   if(!document.hidden&&!paused)void poll()
 }
-gaming.onchange=refresh
-el("retry").onclick=()=>{paused=false;refresh()}
-document.addEventListener("visibilitychange",refresh)
+gaming.onchange=()=>{if(!paused)refresh()}
+el("retry").onclick=()=>{retries=0;resume()}
+function visibleAgain(){
+  if(!document.hidden&&recovering)resume()
+  else refresh()
+}
+document.addEventListener("visibilitychange",visibleAgain)
 window.addEventListener("pagehide",()=>{stop();controller=undefined})
-window.addEventListener("pageshow",refresh)
+window.addEventListener("pageshow",visibleAgain)
 setInterval(()=>{if(!document.hidden&&mode.selectedIndex===3)theme()},60000)
 if(location.protocol==="https:"&&"serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(()=>{el("offline").hidden=false})
