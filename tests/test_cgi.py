@@ -1,0 +1,36 @@
+import json
+import subprocess
+import unittest
+
+from src.provider_shield import READ_ACTIONS
+
+
+def call(**override):
+    env = dict(HTTPS='on', REMOTE_USER='h1r0-reader', REQUEST_METHOD='GET',
+               HTTP_SEC_FETCH_SITE='same-origin', REQUEST_URI='/api/read_health')
+    result = subprocess.run(['sh', 'router/api'], env=env | override, timeout=2,
+                            check=True, capture_output=True, text=True)
+    head, body = result.stdout.split('\n\n')
+    assert 'Cache-Control: no-store' in head
+    return head, json.loads(body)
+
+
+class Boundary(unittest.TestCase):
+    def test_denial(self):
+        for key in ('HTTPS', 'REMOTE_USER', 'REQUEST_METHOD', 'HTTP_SEC_FETCH_SITE',
+                    'CONTENT_LENGTH', 'QUERY_STRING', 'HTTP_TRANSFER_ENCODING'):
+            with self.subTest(key=key):
+                self.assertIn('403', call(**{key: 'invalid'})[0])
+        for path in ('wan', 'read_devices?', 'read_wifi/..', 'exec', 'read_health%00',
+                     'read_status;true', '../read_status'):
+            self.assertIn('403', call(REQUEST_URI='/api/' + path)[0])
+
+    def test_policy_parity(self):
+        for action in READ_ACTIONS:
+            head, value = call(REQUEST_URI='/api/' + action)
+            self.assertNotIn('403', head)
+            if action == 'read_health':
+                for field in ('cpu', 'ram'):
+                    self.assertTrue(0 <= value[field] <= 100)
+            elif '503' in head:
+                self.assertEqual(value, {})
