@@ -44,7 +44,7 @@ try {
     Assert-Denied { & $install @argsMap -ManifestHash $second } 'Invalid H1R0.Network.dll'
     Assert-Version 'v1'
     $second = New-Fixture 'v2'
-    # Simulate one failed write after the executable was already replaced.
+    # Force a write failure after staging and verify the previous installation.
     function Copy-Item {
         param($LiteralPath,$Destination,[switch]$Force)
         if ($Destination -eq (Join-Path $targetDir 'H1R0.Network.dll') -and
@@ -57,6 +57,30 @@ try {
     & $install @argsMap -ManifestHash $second | Out-Null
     Assert-Version 'v2'
     if ([IO.File]::ReadAllText($prefs) -ne '211') { throw 'Preferences lost' }
+    function Start-Process {
+        param($FilePath,$WorkingDirectory,$ArgumentList,[switch]$PassThru)
+        if ($ArgumentList -ne '--verify-startup') { throw 'Unexpected argument' }
+        $fake = [pscustomobject]@{ ExitCode = 1 }
+        $fake | Add-Member ScriptMethod WaitForExit { $true }
+        $fake | Add-Member ScriptMethod Dispose { }
+        return $fake
+    }
+    $third = New-Fixture 'v3'
+    Assert-Denied { & $install @argsMap -ManifestHash $third -CheckStartup } 'Startup verification failed'
+    Remove-Item Function:Start-Process
+    Assert-Version 'v2'
+    'PASS simulated first-render failure restores previous package'
+    $shell = (Get-Process -Id $PID).Path
+    & $shell -NoProfile -File (Join-Path $PSScriptRoot 'interrupted_install.ps1') $sourceDir $targetDir $third
+    if ($LASTEXITCODE -ne 17) { throw 'Interrupted test did not reach DLL replacement' }
+    if (Test-Path -LiteralPath (Join-Path $targetDir $files[0])) { throw 'Mixed installation still launchable' }
+    Assert-Denied { & $install @argsMap -ManifestHash $third } 'Unfinished installation'
+    Assert-Denied { & $install @argsMap -Repair -ManifestHash ('0'*64) } 'Manifest mismatch'
+    if (Test-Path -LiteralPath (Join-Path $targetDir $files[0])) { throw 'Untrusted repair accepted' }
+    & $install @argsMap -Repair -ManifestHash $third | Out-Null
+    Assert-Version 'v3'
+    if ([IO.File]::ReadAllText($prefs) -ne '211') { throw 'Preferences lost in repair' }
+    'PASS client cannot launch after interruption, untrusted repair rejected, trusted repair keeps data'
     'PASS invalid manifest, retry, tampered DLL, mid-copy rollback, update and preferences'
 } finally {
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }

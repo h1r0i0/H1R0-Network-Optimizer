@@ -66,6 +66,12 @@ public partial class MainWindow : Window
         StateChanged += (_,_) => Schedule();
         IsVisibleChanged += (_,_) => Schedule();
         Closed += (_,_) => { reading?.Cancel(); probe?.Cancel(); timer.Stop(); clock.Stop(); process.Dispose(); };
+        if (Environment.GetCommandLineArgs() is [_, "--verify-startup"])
+        {
+            // Installer accepts only an explicit first-render acknowledgement.
+            ShowInTaskbar = false;
+            ContentRendered += (_, _) => Application.Current.Shutdown(42);
+        }
         Navigate(0);
     }
 
