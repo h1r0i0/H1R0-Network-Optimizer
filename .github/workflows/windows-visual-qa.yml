@@ -1,0 +1,66 @@
+name: Windows visual QA
+on:
+  push:
+    branches: [qa/windows-visual]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python tests
+        run: python -m unittest discover -s tests -v
+      - name: Build WPF
+        run: dotnet build desktop/H1R0.Network.csproj -c Release
+      - name: Render real WPF window
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName UIAutomationClient
+          Add-Type -AssemblyName UIAutomationTypes
+          New-Item -ItemType Directory -Force evidence/windows-qa | Out-Null
+          $exe = Resolve-Path desktop/bin/Release/net8.0-windows/H1R0.Network.exe
+          $p = Start-Process $exe -PassThru
+          try {
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              $p.Refresh()
+              if ($p.HasExited) { throw 'Application exited prematurely' }
+              if ($p.MainWindowHandle -ne 0) { break }
+            }
+            if ($p.MainWindowHandle -eq 0) { throw 'No window' }
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+            $pages = @('Главная','Устройства','Wi-Fi','Оптимизация','OpenWrt','Безопасность','Настройки')
+            for ($i=0; $i -lt $pages.Count; $i++) {
+              $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,$pages[$i])
+              $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$cond)
+              if ($null -eq $el) { throw "Missing page $i" }
+              $pattern = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+              $pattern.Invoke()
+              Start-Sleep -Milliseconds 900
+              $rect = $root.Current.BoundingRectangle
+              if ($rect.Width -le 0 -or $rect.Height -le 0) { throw 'Invalid bounds' }
+              $bmp = New-Object System.Drawing.Bitmap([int]$rect.Width,[int]$rect.Height)
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              try {
+                $g.CopyFromScreen([int]$rect.X,[int]$rect.Y,0,0,$bmp.Size)
+                $bmp.Save((Join-Path (Get-Location) "evidence/windows-qa/page-$i.png"),[System.Drawing.Imaging.ImageFormat]::Png)
+              } finally { $g.Dispose(); $bmp.Dispose() }
+            }
+          } finally { if (!$p.HasExited) { Stop-Process -Id $p.Id } }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-visual-qa
+          path: evidence/windows-qa/
+          if-no-files-found: warn
