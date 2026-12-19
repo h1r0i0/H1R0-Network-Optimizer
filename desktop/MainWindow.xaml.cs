@@ -33,6 +33,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Fit();
+        SourceInitialized += (_,_) => Fit();
+        LocationChanged += (_,_) => Fit();
         DpiChanged += (_,_) => Dispatcher.BeginInvoke(Fit);
         try {
             string pref = File.ReadAllText(Path.Combine(folder, "appearance.txt"));
@@ -59,14 +61,8 @@ public partial class MainWindow : Window
         clock.Tick += (_,_) => Theme();
         StateChanged += (_,_) => Schedule();
         IsVisibleChanged += (_,_) => Schedule();
-        Closed += (_,_) => { timer.Stop(); clock.Stop(); process.Dispose(); };
+        Closed += (_,_) => { probe?.Cancel(); timer.Stop(); clock.Stop(); process.Dispose(); };
         Navigate(0);
-    }
-
-    void Fit()
-    {
-        Width = Math.Min(980, SystemParameters.WorkArea.Width * .94);
-        Height = Math.Min(832, SystemParameters.WorkArea.Height * .94);
     }
 
     static Button ActionButton(string title, Action run)
@@ -79,6 +75,7 @@ public partial class MainWindow : Window
 
     void Navigate(int index)
     {
+        probe?.Cancel();
         page = index;
         foreach (Button item in Rail.Children)
         {
@@ -102,6 +99,7 @@ public partial class MainWindow : Window
             Details.Children.Add(new TextBlock { Text=info[index]+" Изменения заблокированы до проверки отката на стенде и явного согласия.", Margin=new Thickness(4,4,4,16) });
             foreach (var label in locked[index]) Details.Children.Add(new Button { Content=label, IsEnabled=false });
         }
+        if (page == 3) ShowDiagnostics();
         if (page == 5) ShowVault();
         if (page == 6)
         {
@@ -154,7 +152,7 @@ public partial class MainWindow : Window
     {
         timer.Stop();
         clock.Stop();
-        if (!IsVisible || WindowState==WindowState.Minimized) { Reset(); return; }
+        if (!IsVisible || WindowState==WindowState.Minimized) { probe?.Cancel(); Reset(); return; }
         clock.Start();
         if (page!=0 || interval==3) { Reset(); return; }
         timer.Interval = TimeSpan.FromSeconds(new[] {1,3,10}[interval]);
