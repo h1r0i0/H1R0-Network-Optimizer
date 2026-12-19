@@ -1,5 +1,6 @@
 """Check rendered mobile layout, color pairs and motion preference using synthetic responses."""
 from pathlib import Path
+from browser_fixture import OUTPUT, launch
 from playwright.sync_api import sync_playwright
 from urllib.parse import urlparse
 
@@ -19,12 +20,12 @@ def luminance(rgb):
 
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path='/usr/bin/chromium')
-    page = browser.new_page(reduced_motion='reduce', service_workers='block')
+    browser = launch(pw)
+    page = browser.new_page(is_mobile=True,has_touch=True,reduced_motion='reduce', service_workers='block')
     page.route('**/*', route_request)
     page.goto('https://network.invalid/')
     page.locator('#retry').wait_for()
-    Path('evidence').mkdir(exist_ok=True)
+    OUTPUT.mkdir(parents=True, exist_ok=True)
     observed = set()
     for palette in range(3):
         for theme in (1,2):
@@ -61,6 +62,6 @@ with sync_playwright() as pw:
               return e.scrollWidth<=e.clientWidth+1 && (s==='main'||e.scrollHeight<=e.clientHeight+1)
             })"""), (width,tab)
             if width==320:
-                page.screenshot(path=f'evidence/large-{tab}.png')
+                page.screenshot(path=f'{OUTPUT}/large-{tab}.png')
     print('PASS 200% root text, 16 views without outer overflow')
     browser.close()

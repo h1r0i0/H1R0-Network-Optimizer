@@ -1,12 +1,14 @@
-"""Loopback-only Chromium integration. No production trust or router changes."""
+"""Loopback-only browser integration. No production trust or router changes."""
 import http.server
-import json
+import sys
 from pathlib import Path
 import ssl
 import subprocess
 import tempfile
 import threading
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pwa.browser_fixture import ENGINE, launch
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -47,7 +49,7 @@ with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(
     context.load_cert_chain(cert, key)
     server.socket = context.wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    browser = pw.chromium.launch(args=['--ignore-certificate-errors'], executable_path='/usr/bin/chromium')
+    browser = launch(pw, local_certificate=True)
     session = browser.new_context(ignore_https_errors=True)
     page = session.new_page()
     page.set_default_timeout(6000)
@@ -62,8 +64,12 @@ with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(
       async k=>(await (await caches.open(k)).keys()).map(r=>r.url)))).flat()''')
     assert urls and all('/api/' not in url for url in urls)
     print(browser.version, 'CGI health, denial and static cache passed', len(urls))
-    session.set_offline(True)
+    # Both engines lose the actual TLS listener. Playwright's emulated offline
+    # switch produced an internal navigation error in Linux WebKit 26.5.
+    if ENGINE == 'chromium':
+        session.set_offline(True)
     server.shutdown()
+    server.server_close()
     page.reload()
     page.locator('#retry').wait_for(state='visible')
     assert page.evaluate("fetch('/api/read_health',{headers:{Accept:'application/json'}}).then(()=>false,()=>true)")

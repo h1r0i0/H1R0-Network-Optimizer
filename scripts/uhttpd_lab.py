@@ -15,6 +15,7 @@ from contextlib import contextmanager
 
 from scripts.webroot import stage
 from playwright.sync_api import sync_playwright
+from pwa.browser_fixture import launch
 
 
 @contextmanager
@@ -102,7 +103,7 @@ def main(root):
                        input=password, text=True, check=True, timeout=15,
                        env={**os.environ,'SSL_CERT_FILE':str(root/'cert')})
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(executable_path='/usr/bin/chromium')
+            browser = launch(pw)
             page = browser.new_page(ignore_https_errors=True, http_credentials={
                 'origin':origin, 'username':'h1r0-reader','password':password})
             statuses = {}
@@ -117,7 +118,7 @@ def main(root):
             if statuses['read_status']==503:
                 assert page.locator('#rx').inner_text()=='—'
             browser.close()
-            print('PASS Chromium PWA via authenticated uhttpd', sorted(statuses.items()))
+            print('PASS PWA via authenticated uhttpd', sorted(statuses.items()))
     with serve(root,port,auth=False):
         check(403)
         print('PASS missing auth configuration fails closed')

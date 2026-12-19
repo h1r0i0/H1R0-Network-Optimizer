@@ -1,6 +1,7 @@
 """Browser-level recovery and circuit-breaker checks against synthetic API responses."""
 from pathlib import Path
 from urllib.parse import urlparse
+from browser_fixture import OUTPUT, launch
 from playwright.sync_api import sync_playwright, expect
 
 state = {'status':503, 'cpu':10}
@@ -27,8 +28,8 @@ def endpoint(route):
 
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path='/usr/bin/chromium')
-    page = browser.new_page(service_workers='block')
+    browser = launch(pw)
+    page = browser.new_page(is_mobile=True,has_touch=True,service_workers='block')
     page.route('**/*', endpoint)
     page.clock.install()
     page.goto('https://network.invalid/')

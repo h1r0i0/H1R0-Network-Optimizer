@@ -1,3 +1,4 @@
+from browser_fixture import OUTPUT, launch
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import mimetypes
@@ -17,11 +18,12 @@ def mock(route):
     else:
         route.abort()
 
-Path("evidence").mkdir(exist_ok=True)
+OUTPUT.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path="/usr/bin/chromium")
-    page=browser.new_page(color_scheme="dark",service_workers="block")
+    browser=launch(pw)
+    page=browser.new_page(is_mobile=True,has_touch=True,color_scheme="dark",service_workers="block")
     page.route("**/*",mock)
+    page.set_default_timeout(6000)
     page.goto("https://network.invalid/")
     page.wait_for_selector("li")
     for width in [320,360,390,430]:
@@ -30,7 +32,7 @@ with sync_playwright() as pw:
             for tab in range(4):
                 page.locator("nav button").nth(tab).click()
                 assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth")
-                page.screenshot(path=f"evidence/{width}-{theme}-{tab}.png")
+                page.screenshot(animations="disabled",path=f"{OUTPUT}/{width}-{theme}-{tab}.png")
             page.click("#quick")
     page.locator("nav button").first.click()
     page.evaluate("() => {for(let i=0;i<100;i++)document.querySelector(\"#quick\").click()}")
