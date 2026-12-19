@@ -23,6 +23,21 @@ def observer(directory, key, ready, channel):
     lab.serve_once(channel, online=True, dns=True, memory_ok=True)
 
 
+def interrupted_observer(directory, key, ready, release):
+    lab = Rehearsal(directory, Vault(key))
+    with lab.observer_lease():
+        lab.start(1, online=True, dns=True, memory_ok=True)
+        ready.set()
+        release.wait(5)
+        os._exit(23)
+
+
+def replacement_observer(directory, key, ready, _):
+    lab = Rehearsal(directory, Vault(key))
+    lab.recover_abandoned()
+    ready.set()
+
+
 def supervise(directory, key, ready, boot):
     lab = Rehearsal(directory, Vault(key), timeout=1)
     ready.set()
@@ -58,6 +73,29 @@ class ProcessRecovery(unittest.TestCase):
         self.assertEqual(client.exitcode, 17)
         watchdog.join(5)
         self.assertEqual(watchdog.exitcode, 0)
+        self.assertEqual(self.lab.load(), dict(current=10, pending=None))
+
+    def test_observer_exit_releases_lease(self):
+        release = self.ctx.Event()
+        worker = self.launch(interrupted_observer, release)
+        self.assertRaises(BlockingIOError, self.lab.recover_abandoned)
+        self.assertEqual(self.lab.load()['current'], 1)
+        release.set()
+        worker.join(3)
+        self.assertEqual(worker.exitcode, 23)
+        successor = self.launch(replacement_observer, None)
+        successor.join(3)
+        self.assertEqual(successor.exitcode, 0)
+        self.assertEqual(self.lab.load(), dict(current=10, pending=None))
+        self.assertEqual(self.lab.recover_abandoned(), 10)
+
+    def test_restart_discards_stale_request(self):
+        self.lab.start(1, online=True, dns=True, memory_ok=True)
+        sender, receiver = self.ctx.Pipe()
+        with sender:
+            sender.send_bytes(b'3')
+            with self.assertRaises(PermissionError):
+                self.lab.serve_once(receiver, online=True, dns=True, memory_ok=True)
         self.assertEqual(self.lab.load(), dict(current=10, pending=None))
 
     def test_no_observer_no_stage(self):
