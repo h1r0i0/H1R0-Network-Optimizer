@@ -174,7 +174,26 @@ public partial class MainWindow
             try { ApplyPreferences([0,0,0], imported:true); }
             finally { inspectDialog=null; }
             Check(inspected && saved==(mode,palette,interval),"Cancel restore without changing preferences");
-            File.WriteAllText(Output+"/checks.txt","42 rendered WPF frames; 100 manual toggles, persisted indices, palette, 6 tiles, 7 actual sections. Human review required.");
+            Navigate(4);
+            using (var pending = new System.Threading.CancellationTokenSource())
+            {
+                reading = pending;
+                Navigate(0);
+                Check(pending.IsCancellationRequested,"Navigation did not stop reading");
+                reading=null;
+            }
+            using (var pending = new System.Threading.CancellationTokenSource())
+            {
+                reading=pending;
+                WindowState=WindowState.Minimized;
+                await Task.Delay(180);
+                Check(pending.IsCancellationRequested && !timer.IsEnabled && !clock.IsEnabled,"Minimize did not stop monitoring");
+                reading=null;
+                WindowState=WindowState.Normal;
+                await Task.Delay(250);
+                Check(timer.IsEnabled && clock.IsEnabled && reading==null,"Resume created a router session");
+            }
+            File.WriteAllText(Output+"/checks.txt","42 rendered WPF frames; 100 manual toggles, persisted indices, palette, 6 tiles, 7 actual sections, navigation cancellation and minimize/resume. Human review required.");
             Application.Current.Shutdown(0);
         }
         catch(Exception ex)

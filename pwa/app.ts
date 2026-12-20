@@ -142,20 +142,53 @@ async function read(path:"status"|"devices"|"health"|"wifi",signal:AbortSignal){
     .catch(()=>{throw new TemporaryFailure()})
   if(response.status===503 && (path==="wifi"||path==="status"))return undefined
   if([502,503,504].includes(response.status))throw new TemporaryFailure()
-  if(!response.ok)throw Error()
-  return response.json()
+  if(response.status!==200||!response.body||
+      response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json"||
+      !response.headers.get("Cache-Control")?.split(",").some(v=>v.trim().toLowerCase()==="no-store"))throw Error()
+  // Count decompressed bytes too. An omitted Content-Length must not remove the limit.
+  const limit=65536,reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true})
+  let count=0,body=""
+  try{
+    if(Number(response.headers.get("Content-Length"))>limit)throw Error()
+    while(true){
+      const part=await reader.read()
+      if(part.done)break
+      count+=part.value.byteLength
+      if(count>limit)throw Error()
+      body+=decoder.decode(part.value,{stream:true})
+    }
+    return JSON.parse(body+decoder.decode())
+  }finally{
+    void reader.cancel().catch(()=>{})
+    reader.releaseLock()
+  }
 }
 let timer=0,controller:AbortController|undefined
 let routerModel="Роутер"
 let previous=0,retries=0,recovering=false
-let nextDetail=0,interval=10,paused=false
+let nextDetail=0,interval=10,paused=false,detailAt=0
+let suspended=true,due=0
+function arm(delayMs:number){
+  clearTimeout(timer)
+  due=performance.now()+delayMs
+  if(!suspended&&!document.hidden)timer=window.setTimeout(wake,delayMs)
+}
+function wake(){
+  if(suspended||document.hidden||controller)return
+  if(paused&&!recovering)return
+  paused=recovering=false
+  void poll()
+}
 function stop(){
   clearTimeout(timer)
-  controller?.abort()
+  const obsolete=controller
+  controller=undefined
+  obsolete?.abort()
   last=undefined
 }
 function pause(reason:string){
   stop()
+  nextDetail=0
   paused=true
   recovering=false
   speeds(null)
@@ -168,6 +201,7 @@ function pause(reason:string){
   put("devices","Нет данных")
   put("wifi","Нет данных")
   put("health","Нет данных")
+  el<HTMLButtonElement>("retry").disabled=false
   el("retry").hidden=false
 }
 function reconnect(){
@@ -176,17 +210,15 @@ function reconnect(){
   pause("Нет связи · повтор через "+delay+" с")
   retries++
   recovering=true
-  timer=window.setTimeout(resume,delay*1000)
-}
-function resume(){
-  if(document.hidden)return
-  paused=recovering=false
-  refresh()
+  el<HTMLButtonElement>("retry").disabled=true
+  arm(delay*1000)
 }
 async function poll(){
   if(document.hidden||paused)return
   if(location.protocol!=="https:")return pause("Требуется HTTPS")
   el("retry").hidden=true
+  // A rapid hide/show must not restart an in-flight request immediately.
+  due=performance.now()+1000
   const request=controller=new AbortController()
   const timeout=setTimeout(()=>request.abort(),5000)
   try {
@@ -198,9 +230,7 @@ async function poll(){
       const minimal=cpu>=65||ram>=80||(previous===2&&(cpu>=60||ram>=75))
       const economy=cpu>=40||(previous>=1&&cpu>=35)
       previous=minimal?2:economy?1:0
-      const [fast,slow]=minimal?[10,60]:gaming.checked||economy?[3,20]:[1,10]
-      interval=fast
-      nextDetail=performance.now()+slow*1000
+      detailAt=performance.now()
       const [devices,wifi]=await Promise.all([read("devices",request.signal),read("wifi",request.signal)])
       if(request!==controller)return
       if(!Array.isArray(devices)||devices.length>256)throw Error()
@@ -218,6 +248,9 @@ async function poll(){
     }
     const data=await read("status",request.signal)
     if(request!==controller)return
+    const [fast,slow]=previous===2?[10,60]:gaming.checked||previous===1?[3,20]:[1,10]
+    interval=fast
+    nextDetail=detailAt+slow*1000
     if(data===undefined){
       retries=0
       el("dot").dataset.state="unknown"
@@ -225,9 +258,10 @@ async function poll(){
       put("status","Счётчики LAN недоступны")
       put("info","Повтор через 10 с · только чтение")
       speeds(null)
-      timer=window.setTimeout(poll,10000)
+      arm(10000)
       return
     }
+    if(data?.scope!=="lan")throw Error()
     if(![data?.rx_bytes,data?.tx_bytes].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error()
     retries=0
     el("dot").dataset.state=data.connected===true?"ok":data.connected===false?"error":"unknown"
@@ -235,27 +269,41 @@ async function poll(){
     put("status",data.connected===true?"Подключён":data.connected===false?"LAN доступна · WAN недоступна":"Подключение неизвестно")
     put("info",(data?.simulated?"Демо · ":"")+"Интервал опроса · "+interval+" с · только чтение")
     speeds(data)
-    timer=window.setTimeout(poll,interval*1000)
+    arm(interval*1000)
   } catch (error) {
     if(request!==controller)return
     if(error instanceof TemporaryFailure || request.signal.aborted)reconnect()
     else pause("Проверьте доступ и формат данных API")
-  } finally {clearTimeout(timeout)}
+  } finally {
+    clearTimeout(timeout)
+    if(controller===request)controller=undefined
+  }
 }
-function refresh(){
+// Rate preferences take effect on the next scheduled poll. Never queue an extra request.
+gaming.onchange=()=>{
+  if(nextDetail)nextDetail=detailAt+(previous===2?60:gaming.checked||previous===1?20:10)*1000
+}
+el("retry").onclick=()=>{
+  if(!paused||recovering||suspended||document.hidden)return
+  retries=0
+  paused=false
+  wake()
+}
+function suspend(){
+  suspended=true
   stop()
-  controller=undefined
-  nextDetail=0
-  if(!document.hidden&&!paused)void poll()
 }
-gaming.onchange=()=>{if(!paused)refresh()}
-el("retry").onclick=()=>{retries=0;resume()}
 function visibleAgain(){
-  if(!document.hidden&&recovering)resume()
-  else refresh()
+  if(document.hidden)return suspend()
+  if(!suspended)return
+  suspended=false
+  if(paused&&!recovering)return
+  const remaining=due-performance.now()
+  if(remaining>0)arm(remaining)
+  else wake()
 }
 document.addEventListener("visibilitychange",visibleAgain)
-window.addEventListener("pagehide",()=>{stop();controller=undefined})
+window.addEventListener("pagehide",suspend)
 window.addEventListener("pageshow",visibleAgain)
 setInterval(()=>{if(!document.hidden&&mode.selectedIndex===3)theme()},60000)
 if(location.protocol==="https:"&&"serviceWorker" in navigator)

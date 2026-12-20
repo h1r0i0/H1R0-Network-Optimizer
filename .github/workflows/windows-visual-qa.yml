@@ -175,6 +175,20 @@ jobs:
       - name: Test offline service worker on loopback HTTPS
         run: python scripts/offline_browser.py
 
+  client-lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet new globaljson --sdk-version 8.0.100 --roll-forward latestFeature
+      - run: dotnet build tests/router -c Release
+      - run: python3 scripts/client_lifecycle.py
+
   vault-interop:
     runs-on: ubuntu-24.04
     timeout-minutes: 8

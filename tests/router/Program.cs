@@ -24,6 +24,30 @@ using (var badInfo = System.Text.Json.JsonDocument.Parse("""{"model":"<bad>","bu
 var uri = RouterReader.Endpoint(args[0]);
 if (uri.Host != "127.0.0.1") throw new Exception("Loopback test only");
 var identity = new NetworkCredential("h1r0-reader", Console.ReadLine());
+if (args is [_, "cancel" or "timeout"])
+{
+    using var pending = new CancellationTokenSource();
+    var watch = System.Diagnostics.Stopwatch.StartNew();
+    var operation = RouterReader.Capture(args[0], identity, pending.Token,
+        _ => throw new Exception("Unexpected report after cancellation"));
+    if (args[1]=="cancel")
+    {
+        if (Console.ReadLine()!="cancel") throw new Exception("Missing server barrier");
+        pending.Cancel();
+    }
+    try
+    {
+        await operation;
+        throw new Exception("Reader ignored cancellation");
+    }
+    catch (OperationCanceledException)
+    {
+        if (args[1]=="timeout" && (pending.IsCancellationRequested || watch.Elapsed.TotalSeconds < 7.9))
+            throw new Exception("Unexpected timeout origin");
+        Console.WriteLine($"PASS .NET {args[1]} while awaiting HTTPS, {watch.Elapsed.TotalSeconds:F2} s");
+    }
+    return;
+}
 using var cancelled = new CancellationTokenSource();
 cancelled.Cancel();
 try

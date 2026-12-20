@@ -12,12 +12,12 @@ def mock(route):
         assert route.request.method == "GET"
         if key=="api/read_wifi":
             return route.fulfill(status=503)
-        data = {"read_health":{"cpu":24,"ram":39},"read_status":{"connected":True,"simulated":True}}
+        data = {"read_health":{"cpu":24,"ram":39},"read_status":{"connected":True,"scope":"lan","simulated":True}}
         data["read_devices"]=[
             dict(name=name,ip=f"192.0.2.{i}",type=kind,online=True)
             for i,(name,kind) in enumerate([("H1R0 PC","pc"),("iPhone 14","phone"),("Android TV","tv"),(None,None)],2)]
         data["read_status"].update(rx_bytes=totals[0],tx_bytes=totals[1],model="Демо-роутер")
-        route.fulfill(json=data[key[4:]])
+        route.fulfill(headers={'Cache-Control':'no-store'}, json=data[key[4:]])
     elif Path(key).is_file():
         route.fulfill(path=key,content_type=mimetypes.guess_type(key)[0])
     else:
@@ -70,6 +70,7 @@ with sync_playwright() as pw:
     page.locator("#palette").wait_for()
     page.locator("nav button").first.click()
     page.check("#gaming")
+    page.clock.fast_forward(1000)  # Apply the preference at the next scheduled poll.
     page.get_by_text("Интервал опроса · 3 с",exact=False).wait_for(timeout=2000)
     page.goto("http://network.invalid/")
     page.get_by_text("Требуется HTTPS").wait_for(timeout=2000)

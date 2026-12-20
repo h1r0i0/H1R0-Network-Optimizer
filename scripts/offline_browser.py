@@ -73,6 +73,7 @@ with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(
     server.server_close()
     page.reload()
     page.locator('#retry').wait_for(state='visible')
+    assert 'Нет связи' in page.locator('#info').inner_text()
     assert page.evaluate("fetch('/api/read_health',{headers:{Accept:'application/json'}}).then(()=>false,()=>true)")
     print('Offline navigation and no cached health passed')
     browser.close()
