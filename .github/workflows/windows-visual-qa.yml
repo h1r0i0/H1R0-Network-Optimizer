@@ -56,9 +56,15 @@ jobs:
           } finally {
             if (!$p.HasExited) { Stop-Process -Id $p.Id }
           }
+          $again = Start-Process $exe -ArgumentList '--verify-preferences' -PassThru
+          if (!$again.WaitForExit(20000) -or $again.ExitCode -ne 0 -or !(Test-Path "$out/restart.txt")) {
+            throw 'Preference verification failed after restart'
+          }
       - name: Render PDF and comparison sheets
         run: |
           python -m pip install Pillow
+          python scripts/visual_gate.py evidence/windows-qa > evidence/windows-qa/structural.json
+          if ($LASTEXITCODE) { throw 'Structural check failed' }
           python scripts/visual_report.py evidence/windows-qa ${{ github.sha }}
       - name: Preserve review images
         if: always() && github.ref == 'refs/heads/qa/windows-visual'
@@ -107,6 +113,28 @@ jobs:
           persist-credentials: false
       - shell: pwsh
         run: pwsh -NoProfile -File tests/installer.ps1
+
+      - uses: actions/setup-dotnet@v4
+        if: runner.os == 'Windows'
+        with:
+          dotnet-version: 8.0.x
+      - name: Verify installed production EXE on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet publish desktop -c Release -r win-x64 --self-contained false -o publish
+          if ($LASTEXITCODE) { throw 'Publish failed' }
+          $hashes = @{}
+          Get-ChildItem publish -File | ForEach-Object { $hashes[$_.Name] = (Get-FileHash $_.FullName).Hash }
+          $hashes | ConvertTo-Json | Set-Content publish/checksums.json
+          $dest = Join-Path $env:RUNNER_TEMP 'H1R0 Portable'
+          $argsInstall = @{Destination=$dest; Source=(Resolve-Path publish).Path; Portable=$true; CheckStartup=$true; ManifestHash=(Get-FileHash publish/checksums.json).Hash}
+          ./installer/Install.ps1 @argsInstall
+          New-Item "$dest/Data" -ItemType Directory -Force | Out-Null
+          Set-Content "$dest/Data/test.txt" 'fixture'
+          ./installer/Install.ps1 @argsInstall
+          ./installer/Uninstall.ps1 -Destination $dest -Confirm:$false
+          if ((Test-Path "$dest/H1R0.Network.exe") -or (Get-Content "$dest/Data/test.txt") -ne 'fixture') { throw 'Uninstall failed' }
 
   pwa-synthetic:
     runs-on: ubuntu-24.04

@@ -31,7 +31,7 @@ foreach (var value in new[] {"::1", "172.15.0.1", "172.32.0.1", "192.0.2.1", "12
 if (ClientChecks.Median([1, 2, 5, 6]) != 3.5 || ClientChecks.Median([1, 2, 10]) != 2)
     throw new Exception("Incorrect median");
 foreach (double dpi in new[] {1, 1.25, 1.5, 2})
-foreach (var (w,h) in new[] {(2560,1400),(1920,1040),(1024,728)})
+foreach (var (w,h) in new[] {(2560,1400),(1920,1040),(1024,728),(900,650),(1280,800)})
 {
     double scale = ClientChecks.WindowScale(w/dpi, h/dpi);
     if (scale<=0 || scale>1.22 || 450*scale*dpi>w || 836*scale*dpi>h)

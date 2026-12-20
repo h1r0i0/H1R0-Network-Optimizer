@@ -37,9 +37,13 @@ public partial class MainWindow : Window
         journal.Record(Activity.Locked);
         Fit();
         ForgetSnapshot();
-        SourceInitialized += (_,_) => Fit();
+        SourceInitialized += (_,_) => {
+            ((System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this)).AddHook(DisplayMessage);
+            Fit();
+        };
+        Loaded += (_,_) => FitToDesktop();
         LocationChanged += (_,_) => Fit();
-        DpiChanged += (_,_) => Dispatcher.BeginInvoke(Fit);
+        DpiChanged += (_,_) => Dispatcher.BeginInvoke(FitToDesktop);
         profiles = new ProfileStore(folder);
         LoadLocalPreferences();
         Theme();
@@ -105,7 +109,18 @@ public partial class MainWindow : Window
                 samples.Children.Add(swatch);
             }
             Details.Children.Add(Section("Палитра",6,samples));
-            Choice("Тема · светлое время с 07 до 19 ч", ["Светлая","Тёмная","Системная","По времени"], mode, i=>mode=i);
+            var modes = new System.Windows.Controls.Primitives.UniformGrid { Columns=2 };
+            string[] labels = ["Светлая","Тёмная","Системная","По времени"];
+            foreach(int i in Enumerable.Range(0,labels.Length))
+            {
+                var button = ActionButton(labels[i],()=>{ mode=i; Save(); Navigate(6); });
+                button.Margin = new Thickness(2);
+                button.SetResourceReference(BackgroundProperty,mode==i?"Accent":"Base");
+                button.SetResourceReference(ForegroundProperty,mode==i?"OnAccent":"Ink");
+                AutomationProperties.SetItemStatus(button,mode==i?"Выбрано":"");
+                modes.Children.Add(button);
+            }
+            Details.Children.Add(Section("Тема · светло с 07 до 19 ч",14,modes));
             Choice("Интервал измерений на ПК", ["Обычный · 1 с","Экономный · 3 с","Минимальный · 10 с","Пауза"], interval, i=>interval=i);
             ProfilePanel();
             Details.Children.Add(Section("Хранение",13,LabelText(folder,true)));
@@ -145,7 +160,7 @@ public partial class MainWindow : Window
             Resources[key] = SystemParameters.HighContrast ? system : new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
         Set("Base", dark?p[1]:p[4], SystemColors.WindowBrush);
         Set("Surface", dark?p[2]:"#FFFFFF", SystemColors.WindowBrush);
-        Set("Accent", dark?p[3]:p[5], SystemColors.HotTrackBrush);
+        Set("Accent", dark?p[3]:p[5], SystemColors.HighlightBrush);
         Set("Ink", dark?"#FAFAFA":"#151521", SystemColors.WindowTextBrush);
         Set("Muted",dark?"#C1C3CD":"#525666",SystemColors.WindowTextBrush);
         Set("Line",dark?"#40424C":"#DADDE6",SystemColors.WindowTextBrush);
@@ -171,6 +186,6 @@ public partial class MainWindow : Window
 
     void ExitWindow(object s, RoutedEventArgs e) => Close();
     void MinimizeWindow(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-    void MoveWindow(object s, MouseButtonEventArgs e) => DragMove();
+    void MoveWindow(object s, MouseButtonEventArgs e) { DragMove(); FitToDesktop(); }
     void ToggleTheme(object s, RoutedEventArgs e) { mode = dark?0:1; Save(); Fade(Quick); if (page==6) Navigate(6); }
 }

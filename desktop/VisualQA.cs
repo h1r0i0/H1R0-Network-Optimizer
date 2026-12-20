@@ -41,6 +41,16 @@ public partial class MainWindow
             await Task.Delay(350);
             Check(IsVisible && new WindowInteropHelper(this).Handle!=IntPtr.Zero,"No native window");
             var dpi=VisualTreeHelper.GetDpi(this);
+            if (Environment.GetCommandLineArgs() is [_, "--verify-preferences"])
+            {
+                Check(mode==1 && dark && palette==2 && profiles.Load(0)==(mode,palette,interval)
+                    && ((SolidColorBrush)FindResource("Base")).Color.ToString().EndsWith(Palettes[2][1][1..]),
+                    "Restart preferences");
+                CaptureFrame("extra-restart");
+                File.WriteAllText(Output+"/restart.txt","Graphite Dark restored in second process");
+                Application.Current.Shutdown(0);
+                return;
+            }
             File.WriteAllText(Output+"/monitor.txt",$"{SystemParameters.PrimaryScreenWidth*dpi.DpiScaleX:F0}x{SystemParameters.PrimaryScreenHeight*dpi.DpiScaleY:F0} · {dpi.PixelsPerInchX:F0} DPI");
             Check(ActualWidth<ActualHeight && Math.Abs(ActualWidth/ActualHeight-450d/836)<.01,"Window proportions");
             Check(Rail.Children.Count==7 && Rail.Width<55 && Tools.Columns==2 && Tools.Rows==3 &&
@@ -95,6 +105,8 @@ public partial class MainWindow
                       profiles.Load(0)==(mode,palette,interval),"Theme cycle");
             }
             await Task.Delay(280);
+            await Task.Delay(4200);
+            CaptureFrame("extra-sampling");
             SetRouterError(true);
             UpdateRouterStatus();
             Check(StateTitle.Text=="Перегрузка","Overload state");
@@ -108,6 +120,8 @@ public partial class MainWindow
             Check(page==1,"Section selector");
             Click(SettingsButton);
             Check(page==6,"Settings shortcut");
+            Check(Quick.Focus() && Quick.IsKeyboardFocused,"Quick switch focus");
+            CaptureFrame("extra-focus");
             Scroll.ScrollToEnd();
             await Task.Delay(250);
             CaptureFrame("extra-settings-end");

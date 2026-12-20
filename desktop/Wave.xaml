@@ -130,7 +130,7 @@
       <Track.DecreaseRepeatButton><RepeatButton Focusable="False" Command="ScrollBar.PageUpCommand" Opacity="0"/></Track.DecreaseRepeatButton>
       <Track.Thumb><Thumb MinHeight="24">
        <Thumb.Template><ControlTemplate TargetType="Thumb">
-        <Border Background="{DynamicResource Muted}" CornerRadius="3" Opacity=".52"/>
+        <Border Background="{DynamicResource Muted}" Margin="1,0" CornerRadius="3" Opacity=".52"/>
        </ControlTemplate></Thumb.Template>
       </Thumb></Track.Thumb>
       <Track.IncreaseRepeatButton><RepeatButton Focusable="False" Command="ScrollBar.PageDownCommand" Opacity="0"/></Track.IncreaseRepeatButton>
