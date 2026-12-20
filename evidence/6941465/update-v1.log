@@ -1,0 +1,5 @@
+PASS simulated first-render failure restores previous package
+PASS client cannot launch after interruption, untrusted repair rejected, trusted repair keeps data
+PASS portable uninstall and reinstall with retained preferences
+PASS invalid manifest, retry, tampered DLL, mid-copy rollback, update and preferences
+PASS ZIP hash, missing and duplicate entries, tampered DLL, script isolation, rollback, retry and preserved data

@@ -1,0 +1,8 @@
+PASS profile isolation, overwrite, malformed values, notification persistence
+PASS recovery envelope, wrong passphrase, substituted backup and file corruption
+0 bytes passed Python -> .NET -> Python, context and corruption checks
+PASS .NET portable recovery -> Python, Unicode and wrong passphrase
+3 bytes passed Python -> .NET -> Python, context and corruption checks
+256 bytes passed Python -> .NET -> Python, context and corruption checks
+1024 bytes passed Python -> .NET -> Python, context and corruption checks
+PASS desktop preflight of ZIP, incorrect outer hash, duplicate and missing payloads

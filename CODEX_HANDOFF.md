@@ -3,3 +3,5 @@
 Последнее продолжение в CHECKPOINT.md. После обновления API проверять и scripts/offline_browser.py. Проверка кэша на лабораторном Linux ожидает конкретную схему cpu, ram, available_kib, uptime_s. model и build проверяются отдельно на синтетических файлах. Windows-пакет собирать без VisualQA. Запуски Windows на GitHub указаны в TEST_REPORT.md.
 
 Дополнительная проверка Linux после сборки tests/router — `python scripts/client_lifecycle.py`. Скрипт использует только временный сертификат и loopback. Серии браузеров запускать после пересборки pwa/app.js. Сведения для продолжения в CHECKPOINT.md.
+
+Для новых пакетов использовать scripts/package.py и установщик из доверенного комплекта. Данные об актуальном запуске и тестах в CHECKPOINT.md и TEST_REPORT.md. Не отождествлять SHA-256 манифеста с SHA-256 ZIP.

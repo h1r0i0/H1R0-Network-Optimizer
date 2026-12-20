@@ -8,3 +8,5 @@ Linux, Python 3.10+, зависимости requirements.txt. Из корня з
 Стенд авторизации и проверка транспорта обоих клиентов описаны в docs/UHTTPD_LAB.md.
 
 Для второго движка установить WebKit своей версии Playwright. В каталоге pwa запустить последовательно smoke.py, accessibility.py и recovery.py с H1R0_BROWSER=webkit. По умолчанию выбран Chromium. Скрипты сохраняют снимки в pwa/evidence/<движок>. Та же переменная действует для scripts/offline_browser.py и scripts/uhttpd_lab.py. На Linux нужны зависимости WPE. Настройки is_mobile и has_touch используются в тестах интерфейса. Они не воспроизводят Safari целиком.
+
+Тесты обновления запускаются из корня через `pwsh -NoProfile -File tests/installer.ps1` и `pwsh -NoProfile -File tests/update.ps1`. Обе серии используют синтетические файлы. Проверка WPF на Windows выполняется job installer в .github/workflows/windows-visual-qa.yml. Временная копия проекта намеренно завершает проверку запуска кодом 17 после отрисовки. Клиент для распространения собирается отдельно из неизменённых исходников.
