@@ -31,20 +31,35 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
+      - uses: actions/setup-python@v5
         with:
-          artifact-ids: 17323297767
-          run-id: 50522290490
-          github-token: ${{ github.token }}
-          path: before
-      - run: dotnet build desktop -c Release
-      - name: Save baseline home for comparison
+          python-version: '3.12'
+      - run: dotnet build desktop -c Release -p:VisualQA=true
+      - name: Native window and visual acceptance checks
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force evidence/windows-qa | Out-Null
-          $before = Get-ChildItem before -Recurse -Filter page-0.png | Select-Object -First 1
-          if ($before) { Copy-Item $before.FullName evidence/windows-qa/before.png }
+          $out = 'evidence/windows-qa'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item evidence/baseline/12c15b0.png "$out/before.png"
+          $exe = Resolve-Path desktop/bin/Release/net8.0-windows/H1R0.Network.exe
+          $p = Start-Process $exe -PassThru
+          try {
+            for ($n=0; $n -lt 100; $n++) {
+              Start-Sleep -Milliseconds 100
+              $p.Refresh()
+              if ($p.HasExited) { throw 'Application exited before rendering' }
+              if ($p.MainWindowHandle -ne 0) { break }
+            }
+            if ($p.MainWindowHandle -eq 0) { throw 'Window not visible' }
+            if (!$p.WaitForExit(90000)) { throw 'Timeout during QA' }
+            if ($p.ExitCode -ne 0) { throw 'Render validation failed' }
+          } finally {
+            if (!$p.HasExited) { Stop-Process -Id $p.Id }
+          }
+      - name: Render PDF and comparison sheets
+        run: |
+          python -m pip install Pillow
+          python scripts/visual_report.py evidence/windows-qa ${{ github.sha }}
       - name: Preserve review images
         if: always() && github.ref == 'refs/heads/qa/windows-visual'
         shell: bash

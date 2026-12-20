@@ -18,10 +18,11 @@ public partial class MainWindow
     {
         history.Clear();
         previous = null;
-        Rx.Data = Tx.Data = null;
-        foreach (var value in values) value.Text = "—";
-        Source.Text = interval==3 ? "Измерения приостановлены" : "Нет данных об интерфейсе ПК";
-        Scale.Text = "Нет измерений";
+        Area.Data = Rx.Data = Tx.Data = null;
+        EmptyGraph.Visibility = Visibility.Visible;
+        values[0].Text=values[1].Text="—";
+        Source.Text = interval==3 ? "Измерения приостановлены" : "Трафик ПК · 60 секунд";
+        Scale.Text = "";
     }
 
     void Sample()
@@ -44,14 +45,14 @@ public partial class MainWindow
                 double up = (stats.BytesSent-last.Up)*8e-6/elapsed;
                 values[0].Text = $"{down:N2} Мбит/с";
                 values[1].Text = $"{up:N2} Мбит/с";
-                values[2].Text = $"{(cpu-last.Cpu)/elapsed/Environment.ProcessorCount:P1}";
+
                 history.RemoveAll(x=>now-x.Time>60);
                 history.Add((now,down,up));
                 Draw(now);
             } else Reset();
             previous = (nic.Id,stats.BytesReceived,stats.BytesSent,now,cpu);
-            Source.Text = "ПК   ·   "+nic.Name+"   ·   весь трафик адаптера";
-            values[3].Text = $"{process.WorkingSet64/1048576d:N1} МиБ";
+            Source.Text = "Трафик ПК · 60 секунд";
+
         } catch (NetworkInformationException) { Reset(); }
     }
 
@@ -59,7 +60,8 @@ public partial class MainWindow
     {
         double max = Math.Max(.01, history.Max(x=>Math.Max(x.Down,x.Up)));
         Scale.Text = $"Шкала 0 – {max:N2} Мбит/с";
-        Geometry Line(bool down)
+        EmptyGraph.Visibility=history.Count<2?Visibility.Visible:Visibility.Collapsed;
+        Geometry Line(bool down, bool fill=false)
         {
             var line = new StreamGeometry();
             using (var g=line.Open())
@@ -69,14 +71,17 @@ public partial class MainWindow
                 {
                     var point = new Point(Chart.ActualWidth*(1-(now-sample.Time)/60),
                         2+(Chart.Height-4)*(1-(down?sample.Down:sample.Up)/max));
-                    if (start) g.BeginFigure(point,false,false);
+                    if(start && fill) {g.BeginFigure(new Point(point.X,Chart.Height),true,true); g.LineTo(point,false,false);}
+                    else if (start) g.BeginFigure(point,false,false);
                     else g.LineTo(point,true,false);
                     start = false;
                 }
+                if(fill) g.LineTo(new Point(Chart.ActualWidth,Chart.Height),false,false);
             }
             line.Freeze();
             return line;
         }
+        Area.Data=Line(true,true);
         Rx.Data = Line(true);
         Tx.Data = Line(false);
     }

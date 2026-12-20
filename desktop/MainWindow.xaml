@@ -1,80 +1,87 @@
 <Window x:Class="H1R0.Network.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="H1R0 Network Optimizer" Language="ru-RU"
- WindowStyle="None" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
- Background="Transparent" AllowsTransparency="True" FontFamily="Segoe UI" FontSize="15"
- Foreground="{DynamicResource Ink}" UseLayoutRounding="True">
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="H1R0 Network" Language="ru-RU"
+ WindowStyle="None" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen" Background="Transparent"
+ AllowsTransparency="True" FontFamily="Segoe UI" FontSize="13" Foreground="{DynamicResource Ink}"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" PreviewKeyDown="NavigateKey">
  <Window.Resources>
-  <Style TargetType="Button">
-   <Setter Property="Background" Value="{DynamicResource Surface}"/>
-   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-   <Setter Property="BorderBrush" Value="Transparent"/>
-   <Setter Property="Padding" Value="12,8"/>
-   <Setter Property="Margin" Value="3"/>
-   <Setter Property="MinHeight" Value="40"/>
-   <Setter Property="Template">
-    <Setter.Value>
-     <ControlTemplate TargetType="Button">
-      <Border Background="{TemplateBinding Background}" CornerRadius="8" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2" Padding="{TemplateBinding Padding}">
-       <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" RecognizesAccessKey="True"/>
-      </Border>
-      <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".75"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".7"/></Trigger>
-      </ControlTemplate.Triggers>
-     </ControlTemplate>
-    </Setter.Value>
-   </Setter>
-  </Style>
-  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
-  <Style TargetType="Border" x:Key="Card">
-   <Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="16,10"/>
-   <Setter Property="Margin" Value="3"/><Setter Property="Background" Value="{DynamicResource Surface}"/>
-  </Style>
+  <ResourceDictionary Source="Wave.xaml"/>
  </Window.Resources>
- <Border CornerRadius="18" Background="{DynamicResource Base}" BorderThickness="1" BorderBrush="{DynamicResource Surface}" Padding="12">
-  <DockPanel>
-   <DockPanel DockPanel.Dock="Top" Margin="4,0,0,10">
-    <Button DockPanel.Dock="Right" Content="✕" AutomationProperties.Name="Закрыть" Click="ExitWindow"/>
-    <Button DockPanel.Dock="Right" Content="—" AutomationProperties.Name="Свернуть" Click="MinimizeWindow"/>
-    <Button x:Name="Quick" DockPanel.Dock="Right" Click="ToggleTheme"/>
-    <TextBlock Text="H1R0   /   Network Optimizer" FontWeight="SemiBold" FontSize="18" Padding="10" MouseLeftButtonDown="MoveWindow"/>
-   </DockPanel>
-   <ScrollViewer DockPanel.Dock="Left" Width="177" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
-    <StackPanel x:Name="Rail" AutomationProperties.Name="Разделы"/>
-   </ScrollViewer>
-   <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="4,0,12,12">
-     <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="26" Margin="4,0,0,8" AutomationProperties.LiveSetting="Polite"/>
-     <Border Style="{StaticResource Card}">
-      <StackPanel>
-       <TextBlock Text="Маршрутизатор   ·   Только чтение" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
-       <TextBlock x:Name="Health" Margin="0,4,0,0" Text="Нет данных. Стенд не подключён."/>
+ <Viewbox Stretch="Uniform">
+  <Grid Width="450" Height="836" x:Name="Stage">
+   <Border Margin="11" Background="{DynamicResource Base}" CornerRadius="23" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+    <Border.Effect><DropShadowEffect BlurRadius="17" ShadowDepth="3" Opacity=".26"/></Border.Effect>
+   </Border>
+   <Grid Margin="27,22,27,24">
+    <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition Height="42"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <DockPanel x:Name="Chrome" Background="Transparent" LastChildFill="True">
+     <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource ChromeKey}" AutomationProperties.Name="Закрыть" ToolTip="Закрыть" Click="ExitWindow"/>
+     <Button x:Name="MinButton" DockPanel.Dock="Right" Style="{StaticResource ChromeKey}" AutomationProperties.Name="Свернуть" ToolTip="Свернуть" Click="MinimizeWindow"/>
+     <Button x:Name="Quick" DockPanel.Dock="Right" Style="{StaticResource ChromeKey}" AutomationProperties.Name="Сменить тему" AutomationProperties.AutomationId="ThemeToggle" Click="ToggleTheme"/>
+     <DockPanel Background="Transparent" MouseLeftButtonDown="MoveWindow">
+      <Border Width="44" Height="44" VerticalAlignment="Center" CornerRadius="13" Background="{DynamicResource Accent}" x:Name="Logo"/>
+      <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+       <TextBlock Text="H1R0 Network" FontSize="19" FontWeight="SemiBold"/>
+       <TextBlock Text="OpenWrt Control Center" Foreground="{DynamicResource Muted}" FontSize="12"/>
       </StackPanel>
-     </Border>
-     <DockPanel x:Name="NoticePanel" Visibility="Collapsed" Margin="4,4">
-      <Button DockPanel.Dock="Right" Content="Закрыть" AutomationProperties.Name="Скрыть уведомление" Click="DismissNotice"/>
-      <TextBlock x:Name="Notice" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
      </DockPanel>
-     <StackPanel x:Name="Home">
-      <TextBlock x:Name="Source" Margin="4,10,4,4"/>
-      <UniformGrid x:Name="Metrics" Columns="2"/>
-      <Border Style="{StaticResource Card}">
-       <StackPanel>
-        <TextBlock Text="↓ Приём  /  ↑ Передача пунктиром     ·     60 с"/>
-        <Canvas x:Name="Chart" Height="96" ClipToBounds="True" Margin="0,8,0,0">
-         <Path x:Name="Rx" Stroke="{DynamicResource Accent}" StrokeThickness="2"/>
-         <Path x:Name="Tx" Stroke="{DynamicResource Ink}" StrokeDashArray="3 2" StrokeThickness="2"/>
-        </Canvas>
-        <TextBlock x:Name="Scale" FontSize="13"/>
-       </StackPanel>
+    </DockPanel>
+    <Border Grid.Row="1" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}" x:Name="StatusLine">
+     <DockPanel>
+      <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource ChromeKey}" AutomationProperties.Name="Открыть настройки" ToolTip="Настройки"/>
+      <Border Padding="9,3" CornerRadius="10" VerticalAlignment="Center" Background="{DynamicResource Tint}">
+       <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" x:Name="Lamp" Fill="{DynamicResource Muted}" Margin="0,1,6,0"/>
+        <TextBlock x:Name="Connection" Text="Нет данных" FontWeight="SemiBold" FontSize="12"/></StackPanel>
       </Border>
-      <UniformGrid x:Name="Tools" Columns="3"/>
-     </StackPanel>
-     <StackPanel x:Name="Details" Margin="4,16,4,0"/>
-    </StackPanel>
-   </ScrollViewer>
-  </DockPanel>
- </Border>
+      <TextBlock Text="OpenWrt  ·  Только чтение" Foreground="{DynamicResource Muted}" FontSize="12" Margin="9,0,0,0" VerticalAlignment="Center"/>
+     </DockPanel>
+    </Border>
+    <DockPanel Grid.Row="2" Margin="0,14,0,0">
+     <StackPanel x:Name="Rail" Width="42" Margin="0,0,12,0" AutomationProperties.Name="Разделы" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+     <DockPanel>
+      <ComboBox x:Name="Selector" DockPanel.Dock="Top" AutomationProperties.Name="Текущий раздел" Height="39" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,11"/>
+      <DockPanel DockPanel.Dock="Top" x:Name="NoticePanel" Visibility="Collapsed">
+       <Button DockPanel.Dock="Right" Content="Закрыть" Click="DismissNotice"/>
+       <TextBlock x:Name="Notice" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+      </DockPanel>
+      <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+       <StackPanel>
+        <StackPanel x:Name="Home">
+         <Border x:Name="NetworkCard" Style="{StaticResource Card}" Padding="17,15" Margin="0">
+          <StackPanel>
+           <DockPanel>
+            <Border Width="60" Height="60" CornerRadius="30" Background="{DynamicResource Tint}" BorderThickness="2" BorderBrush="{DynamicResource Accent}" Margin="0,0,13,0">
+             <Border x:Name="Ring" Margin="4" BorderThickness="1" BorderBrush="{DynamicResource Accent}" CornerRadius="24"/>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+             <TextBlock x:Name="StateTitle" FontSize="19" FontWeight="SemiBold"/>
+             <TextBlock x:Name="Health" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" FontSize="12" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+           </DockPanel>
+           <UniformGrid x:Name="Metrics" Columns="2" Rows="2" Margin="0,13,0,7"/>
+           <Grid Height="64" ClipToBounds="True">
+            <UniformGrid Rows="4"><Border Style="{StaticResource Rule}"/><Border Style="{StaticResource Rule}"/><Border Style="{StaticResource Rule}"/><Border Style="{StaticResource Rule}"/></UniformGrid>
+            <Canvas x:Name="Chart" Height="64" ClipToBounds="True">
+             <Path x:Name="Area" Fill="{DynamicResource Accent}" Opacity=".13"/>
+             <Path x:Name="Tx" Stroke="{DynamicResource Good}" StrokeThickness="1.6" StrokeDashArray="3 2"/>
+             <Path x:Name="Rx" Stroke="{DynamicResource Accent}" StrokeThickness="2" StrokeLineJoin="Round"/>
+            </Canvas>
+            <TextBlock x:Name="EmptyGraph" Text="Ожидание данных" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+           </Grid>
+           <DockPanel Margin="0,7,0,0">
+            <TextBlock x:Name="Scale" DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource Muted}"/>
+            <TextBlock x:Name="Source" Text="Трафик ПК · 60 секунд" FontSize="11" Foreground="{DynamicResource Muted}"/>
+           </DockPanel>
+          </StackPanel>
+         </Border>
+         <TextBlock Margin="1,14,0,7" Text="Инструменты" FontWeight="SemiBold" FontSize="17"/>
+         <UniformGrid x:Name="Tools" Rows="3" Columns="2" Margin="-3,0,-3,0"/>
+        </StackPanel>
+        <StackPanel x:Name="Details"/>
+       </StackPanel>
+      </ScrollViewer>
+     </DockPanel>
+    </DockPanel>
+   </Grid>
+  </Grid>
+ </Viewbox>
 </Window>

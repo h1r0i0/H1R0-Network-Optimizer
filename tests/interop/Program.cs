@@ -34,7 +34,7 @@ foreach (double dpi in new[] {1, 1.25, 1.5, 2})
 foreach (var (w,h) in new[] {(2560,1400),(1920,1040),(1024,728)})
 {
     double scale = ClientChecks.WindowScale(w/dpi, h/dpi);
-    if (scale<=0 || scale>1 || 980*scale*dpi>w || 832*scale*dpi>h)
+    if (scale<=0 || scale>1.22 || 450*scale*dpi>w || 836*scale*dpi>h)
         throw new Exception("Invalid window size");
 }
 var journal = new SessionLog();

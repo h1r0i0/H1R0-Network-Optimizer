@@ -13,5 +13,5 @@ internal static class ClientChecks
         (sorted[(sorted.Count-1)/2] + sorted[sorted.Count/2]) / 2d;
 
     internal static double WindowScale(double width, double height) =>
-        Math.Min(1, .94 * Math.Min(width / 980, height / 832));
+        Math.Min(1.22, .97 * Math.Min(width / 450, height / 836));
 }

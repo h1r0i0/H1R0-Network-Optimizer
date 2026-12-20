@@ -5,6 +5,7 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <UseWPF>true</UseWPF>
+    <DefineConstants Condition="'$(VisualQA)' == 'true'">$(DefineConstants);VISUAL_QA</DefineConstants>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>

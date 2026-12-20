@@ -30,7 +30,7 @@ public partial class MainWindow
                 (info.Work.Bottom - info.Work.Top) / dpi.DpiScaleY);
         }
         double scale = ClientChecks.WindowScale(area.Width, area.Height);
-        Width = 980 * scale;
-        Height = 832 * scale;
+        Width = 450 * scale;
+        Height = 836 * scale;
     }
 }

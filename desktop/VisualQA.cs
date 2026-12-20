@@ -1,0 +1,96 @@
+#if VISUAL_QA
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Interop;
+
+namespace H1R0.Network;
+
+// Only compiled into the standalone test build. No credentials or real connection.
+public partial class MainWindow
+{
+    static readonly string Output=System.IO.Path.GetFullPath("evidence/windows-qa");
+    static void Check(bool ok,string reason)
+    {
+        if(!ok) throw new InvalidDataException(reason);
+    }
+    void CaptureFrame(string name)
+    {
+        UpdateLayout();
+        var dpi=VisualTreeHelper.GetDpi(this);
+        var bmp=new RenderTargetBitmap((int)Math.Round(ActualWidth*dpi.DpiScaleX),
+            (int)Math.Round(ActualHeight*dpi.DpiScaleY),dpi.PixelsPerInchX,dpi.PixelsPerInchY,PixelFormats.Pbgra32);
+        bmp.Render(this);
+        var png=new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bmp));
+        using var file=File.Create(System.IO.Path.Combine(Output,name+".png"));
+        png.Save(file);
+    }
+
+    async void VisualRun(object? sender, EventArgs e)
+    {
+        ContentRendered -= VisualRun;
+        Directory.CreateDirectory(Output);
+        try
+        {
+            await Task.Delay(350);
+            Check(IsVisible && new WindowInteropHelper(this).Handle!=IntPtr.Zero,"No native window");
+            var dpi=VisualTreeHelper.GetDpi(this);
+            File.WriteAllText(Output+"/monitor.txt",$"{SystemParameters.PrimaryScreenWidth*dpi.DpiScaleX:F0}x{SystemParameters.PrimaryScreenHeight*dpi.DpiScaleY:F0} · {dpi.PixelsPerInchX:F0} DPI");
+            Check(ActualWidth<ActualHeight && Math.Abs(ActualWidth/ActualHeight-450d/836)<.01,"Window proportions");
+            Check(Rail.Children.Count==7 && Rail.Width<55 && Tools.Columns==2 && Tools.Rows==3 &&
+                Metrics.Columns==2 && Metrics.Rows==2 && Tools.Children.Count==6,"Structure");
+            Check(ResizeMode==ResizeMode.CanMinimize && WindowStyle==WindowStyle.None,"Chrome");
+            void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for(int p=0;p<3;p++)
+            {
+                palette=p; mode=1; Theme();
+                for(int t=0;t<2;t++)
+                {
+                    Click(Quick);
+                    Check(palette==p && mode==t && dark==(t==1),"Toggle state");
+                    Check(((SolidColorBrush)FindResource("Base")).Color.ToString().EndsWith(Palettes[p][dark?1:4][1..]),"Palette not applied");
+                    for(int i=0;i<7;i++)
+                    {
+                        Click((Button)Rail.Children[i]);
+                        await Task.Delay(i==0?550:280);
+                        UpdateLayout();
+                        Check(page==i && Selector.SelectedIndex==i && (string)Selector.SelectedItem==Pages[i] &&
+                            (i==0 ? Home.IsVisible : Details.Children.Count>0 && !Home.IsVisible),"Navigation");
+                        File.AppendAllText(Output+"/geometry.txt",$"{p} {t} {i} {Pages[i]} | {ActualWidth:F1}x{ActualHeight:F1} DIP | scroll {Scroll.ScrollableHeight:F1} | horizontal {Scroll.ScrollableWidth:F1}\n");
+                        CaptureFrame($"p{p}-t{t}-s{i}");
+                    }
+                }
+            }
+            Navigate(0);
+            for(int i=0;i<6;i++)
+            {
+                Click((Button)Tools.Children[i]);
+                Check(page==i+1,"Tile");
+                Navigate(0);
+            }
+            double w=ActualWidth,h=ActualHeight;
+            for(int i=0;i<100;i++)
+            {
+                bool was=dark;
+                Click(Quick);
+                await Task.Delay(12);
+                Check(dark!=was && palette==2 && ActualWidth==w && ActualHeight==h &&
+                      profiles.Load(0)==(mode,palette,interval),"Theme cycle");
+            }
+            File.WriteAllText(Output+"/checks.txt","42 rendered WPF frames; 100 manual toggles, persisted indices, palette, 6 tiles, 7 actual sections. Human review required.");
+            Application.Current.Shutdown(0);
+        }
+        catch(Exception ex)
+        {
+            File.WriteAllText(Output+"/failure.txt",ex.ToString());
+            Application.Current.Shutdown(1);
+        }
+    }
+}
+#endif

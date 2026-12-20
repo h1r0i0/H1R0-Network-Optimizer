@@ -43,21 +43,11 @@ public partial class MainWindow : Window
         profiles = new ProfileStore(folder);
         LoadLocalPreferences();
         Theme();
-        string[] labels = ["↓ Приём", "↑ Передача", "CPU клиента", "Память клиента"];
-        for (int i=0; i<4; i++)
-        {
-            values[i] = new TextBlock { FontSize=22, FontWeight=FontWeights.SemiBold, Text="—" };
-            var box = new StackPanel();
-            box.Children.Add(new TextBlock { Text=labels[i] });
-            box.Children.Add(values[i]);
-            Metrics.Children.Add(new Border { Style=(Style)FindResource("Card"), Child=box });
-        }
-        foreach (int i in Enumerable.Range(0, Pages.Length)) {
-            var link = ActionButton(Pages[i], () => Navigate(i));
-            link.HorizontalContentAlignment = HorizontalAlignment.Left;
-            Rail.Children.Add(link);
-            if (i>0) Tools.Children.Add(ActionButton(Pages[i], () => Navigate(i)));
-        }
+        InitShell();
+        UpdateRouterStatus();
+#if VISUAL_QA
+        ContentRendered += VisualRun;
+#endif
         timer.Tick += (_,_) => Sample();
         clock.Tick += (_,_) => Theme();
         StateChanged += (_,_) => Schedule();
@@ -88,36 +78,37 @@ public partial class MainWindow : Window
         foreach (Button item in Rail.Children)
         {
             bool selected = Rail.Children[index] == item;
-            item.FontWeight = selected ? FontWeights.Bold : FontWeights.Normal;
-            item.SetResourceReference(Control.ForegroundProperty, selected ? "Accent" : "Ink");
-            item.SetResourceReference(Control.BackgroundProperty, selected ? "Surface" : "Base");
+            item.SetResourceReference(Control.ForegroundProperty, selected ? "OnAccent" : "Muted");
+            item.SetResourceReference(Control.BackgroundProperty, selected ? "Accent" : "Base");
+            AutomationProperties.SetItemStatus(item, selected?"Выбрано":"");
+            if(selected) Fade(item);
         }
-        Heading.Text = Pages[index];
+        Selector.SelectedIndex=index;
         Home.Visibility = page==0 ? Visibility.Visible : Visibility.Collapsed;
         Details.Children.Clear();
         Scroll.ScrollToTop();
-        if (index is >0 and <6)
+        if(index is >0 and <6) BuildPage(index);
+        if(page==5) { ShowVault(); HistoryPanel(); }
+        if(page==6)
         {
-            string[] info = ["", "Для чтения таблицы ARP откройте OpenWrt.", "Для чтения состояния интерфейса откройте OpenWrt.",
-                "Профили очередей требуют испытаний с проверкой задержки и скорости.",
-                "Ревизия R4A и версия прошивки неизвестны.",
-                "Provider Shield · роутер только для чтения."];
-            string[][] locked = [[], ["Ограничить скорость", "Отключить устройство"], ["Изменить Wi-Fi"],
-                ["Включить игровой режим"], ["Изменить конфигурацию"], ["Создать копию роутера", "Откатить изменения роутера"]];
-            Details.Children.Add(new TextBlock { Text=info[index]+" Изменения заблокированы до проверки отката на стенде и явного согласия.", Margin=new Thickness(4,4,4,16) });
-            foreach (var label in locked[index]) Details.Children.Add(new Button { Content=label, IsEnabled=false });
-        }
-        RouterSummary(index);
-        if (page == 4) RouterPanel();
-        if (page == 3) ShowDiagnostics();
-        if (page == 5) { ShowVault(); HistoryPanel(); }
-        if (page == 6)
-        {
-            Choice("Палитра", Palettes.Select(p=>p[0]).ToArray(), palette, i=>palette=i);
+            var samples = new System.Windows.Controls.Primitives.UniformGrid { Columns=3 };
+            foreach(int i in Enumerable.Range(0,3))
+            {
+                var swatch=ActionButton(Palettes[i][0],()=>{palette=i; Save(); Navigate(6);});
+                swatch.Margin=new Thickness(2);
+                var content=new StackPanel();
+                content.Children.Add(new Border { Background=(Brush)new BrushConverter().ConvertFromString(Palettes[i][dark?3:5])!, CornerRadius=new CornerRadius(5),Height=13,Width=58,Margin=new Thickness(0,0,0,5) });
+                content.Children.Add(new TextBlock{Text=Palettes[i][0],FontSize=11});
+                swatch.Content=content;
+                swatch.Padding=new Thickness(2,7,2,7);
+                if(palette==i)swatch.SetResourceReference(Control.BorderBrushProperty,"Accent");
+                samples.Children.Add(swatch);
+            }
+            Details.Children.Add(Section("Палитра",6,samples));
             Choice("Тема · светлое время с 07 до 19 ч", ["Светлая","Тёмная","Системная","По времени"], mode, i=>mode=i);
             Choice("Интервал измерений на ПК", ["Обычный · 1 с","Экономный · 3 с","Минимальный · 10 с","Пауза"], interval, i=>interval=i);
             ProfilePanel();
-            Details.Children.Add(new TextBlock { Text="Папка настроек\n"+folder, Margin=new Thickness(4,20,4,0) });
+            Details.Children.Add(Section("Хранение",13,LabelText(folder,true)));
         }
         Schedule();
     }
@@ -156,7 +147,14 @@ public partial class MainWindow : Window
         Set("Surface", dark?p[2]:"#FFFFFF", SystemColors.WindowBrush);
         Set("Accent", dark?p[3]:p[5], SystemColors.HotTrackBrush);
         Set("Ink", dark?"#FAFAFA":"#151521", SystemColors.WindowTextBrush);
-        Quick.Content = dark ? "☀ Светлая" : "☾ Тёмная";
+        Set("Muted",dark?"#C1C3CD":"#525666",SystemColors.WindowTextBrush);
+        Set("Line",dark?"#40424C":"#DADDE6",SystemColors.WindowTextBrush);
+        Set("Tint",dark?new[]{"#322B48","#183E50","#1B4438"}[palette]:new[]{"#ECE6FD","#DDF1F7","#D9F1E8"}[palette],SystemColors.WindowBrush);
+        Set("Good",dark?"#62DDB0":"#14694E",SystemColors.WindowTextBrush);
+        Set("Warn",dark?"#FFCB77":"#8B4500",SystemColors.WindowTextBrush);
+        Set("OnAccent",dark?"#111114":"#FFFFFF",SystemColors.HighlightTextBrush);
+        Quick.Content = Icon(dark?14:15,19);
+        Quick.ToolTip = dark?"Светлая тема":"Тёмная тема";
     }
 
     void Schedule()
@@ -174,5 +172,5 @@ public partial class MainWindow : Window
     void ExitWindow(object s, RoutedEventArgs e) => Close();
     void MinimizeWindow(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void MoveWindow(object s, MouseButtonEventArgs e) => DragMove();
-    void ToggleTheme(object s, RoutedEventArgs e) { mode = dark?0:1; Save(); if (page==6) Navigate(6); }
+    void ToggleTheme(object s, RoutedEventArgs e) { mode = dark?0:1; Save(); Fade(Quick); if (page==6) Navigate(6); }
 }
