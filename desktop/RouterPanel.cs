@@ -16,73 +16,99 @@ public partial class MainWindow
     RouterSnapshot? snapshot;
     CancellationTokenSource? reading;
     string endpoint = "";
-    TextBlock? counters;
+    TextBlock? routerStats;
 
     void ForgetSnapshot()
     {
         snapshot = null;
-        if (counters != null) counters.Text = "";
-        Health.Text = "Нет данных. Откройте OpenWrt для разового чтения.";
+        arpSamples.Clear();
+        RefreshRouterCard();
     }
 
     void ShowSnapshot(RouterSnapshot result)
     {
+        if (snapshot?.Captured != result.Captured)
+        {
+            arpSamples.Enqueue(result);
+            if (arpSamples.Count > 10) arpSamples.Dequeue();
+        }
         snapshot = result;
-        Health.Text = $"{endpoint} · снимок {result.Captured:dd.MM HH:mm:ss} · CPU {result.Cpu:N1}% · RAM {result.Ram:N1}% · ARP {result.Devices.Length}";
+        RefreshRouterCard();
     }
 
-    void RouterSummary(int index)
+    void RefreshRouterCard()
     {
-        if (snapshot is not { } data) return;
-        if (index == 1)
-        {
-            Details.Children.Add(new TextBlock { Text = $"Таблица ARP · {data.Devices.Length} записей. Это не полный список активных устройств." });
-            foreach (var device in data.Devices)
-                Details.Children.Add(new TextBlock { Text = $"{device.ip}     {device.mac}", Margin = new Thickness(4,8,4,0) });
-        }
-        if (index == 2)
-            Details.Children.Add(new TextBlock { Text = data.Wifi switch {
-                true => "Обнаружен беспроводной интерфейс. Данные о диапазонах недоступны.",
-                false => "Wi-Fi выключен.", null => "Нет данных о Wi-Fi." } });
-        if (index == 4)
-            Details.Children.Add(counters = new TextBlock { Text = data.Received is null ? "Счётчики LAN недоступны." :
-                $"Счётчики LAN с момента запуска интерфейса · ↓ {data.Received:N0} Б · ↑ {data.Sent:N0} Б" });
+        UpdateRouterStatus();
+        if (routerStats == null) return;
+        routerStats.Text = snapshot is { } data ?
+            $"{endpoint}\n{data.Captured:dd.MM HH:mm:ss}   ·   ARP {data.Devices.Length}\n" +
+            $"CPU {data.Cpu:N1}%   ·   RAM {data.Ram:N1}%\n" +
+            (data.Received == null ? "Счётчики LAN недоступны" :
+                $"LAN с запуска интерфейса\n↓ {data.Received:N0} Б\n↑ {data.Sent:N0} Б") :
+            "Нет данных со стенда";
     }
 
     void RouterPanel()
     {
+        routerStats = LabelText("");
+        routerStats.Unloaded += (sender, _) => { if (sender == routerStats) routerStats = null; };
+        RefreshRouterCard();
+        Details.Children.Add(Section("Снимок роутера", 4, routerStats,
+            LabelText("Состояние WAN не проверяется.", true)));
+
         var host = new TextBox { Text = endpoint, Padding = new Thickness(8) };
         var password = new PasswordBox { MaxLength = 128, Padding = new Thickness(8) };
+        password.Unloaded += (_,_) => password.Clear();
         AutomationProperties.SetName(host, "HTTPS-адрес стенда");
         AutomationProperties.SetName(password, "Пароль h1r0-reader");
-        Details.Children.Add(new TextBlock { Text = "HTTPS-адрес стенда · локальный IPv4 и при необходимости порт. Требуется доверенный сертификат.", Margin = new Thickness(4,12,4,4) });
-        Details.Children.Add(host);
-        Details.Children.Add(new TextBlock { Text = "Пароль h1r0-reader хранится в памяти до завершения чтения или мониторинга. Не вводите пароль администратора.", Margin = new Thickness(4,12,4,4) });
-        Details.Children.Add(password);
-        var feedback = new TextBlock { Margin = new Thickness(4,8,4,4) };
-        Details.Children.Add(ActionButton("Прочитать показатели", () => Capture(host, password, feedback)));
-        Details.Children.Add(new TextBlock {
-            Text = "Мониторинг действует только в этом разделе. Смена страницы, сворачивание и ошибка связи останавливают опрос. Интервал из настроек задаёт минимальную паузу.",
-            Margin = new Thickness(4,8,4,4)
-        });
+        var feedback = LabelText("");
+        AutomationProperties.SetLiveSetting(feedback, AutomationLiveSetting.Polite);
+        Details.Children.Add(Section("Подключение", 7,
+            LabelText("HTTPS-адрес стенда"), host,
+            LabelText("Локальный IPv4, при необходимости порт. Нужен доверенный сертификат.", true),
+            LabelText("Пароль h1r0-reader"), password,
+            LabelText("Не вводите пароль администратора. Пароль читателя остаётся в памяти до окончания запроса или мониторинга.", true),
+            ActionButton("Прочитать показатели", () => Capture(host, password, feedback)), feedback));
+
         var gaming = new CheckBox {
-            Content = "Игровой режим · опрос не чаще раза в 3 с",
-            Foreground = Foreground, Margin = new Thickness(4,6,4,6)
+            Content = LabelText("Игровой режим · опрос не чаще раза в 3 с"),
+            Margin = new Thickness(0,6,0,6)
         };
-        Details.Children.Add(gaming);
         var start = ActionButton("Начать мониторинг LAN", () => Capture(host, password, feedback, gaming));
         start.IsEnabled = interval != 3;
-        Details.Children.Add(start);
         if (!start.IsEnabled) feedback.Text = "Опрос приостановлен в настройках.";
-        Details.Children.Add(ActionButton("Остановить и очистить данные", () => {
-            reading?.Cancel();
-            password.Clear();
-            endpoint = "";
-            journal.Record(Activity.Forgotten);
-            ForgetSnapshot();
-            Navigate(4);
-        }));
-        Details.Children.Add(feedback);
+        Details.Children.Add(Section("Мониторинг LAN", 10,
+            LabelText("Опрос остановится при переходе в другой раздел, сворачивании или ошибке связи. Минимальный интервал задан в настройках.", true),
+            gaming, start,
+            ActionButton("Остановить и очистить данные", () => {
+                reading?.Cancel();
+                password.Clear();
+                endpoint = "";
+                journal.Record(Activity.Forgotten);
+                ForgetSnapshot();
+                Navigate(4);
+            })));
+
+        var technical = new StackPanel();
+        technical.Children.Add(LabelText("Ревизия R4A и версия прошивки неизвестны. Доступны запросы HTTPS к API стенда. Доступ к ubus, UCI, SSH и сведения о пакетах, DHCP, DNS, firewall и SQM не проверены.", true));
+        var client = LabelText("");
+        void ReadProcess()
+        {
+            try
+            {
+                process.Refresh();
+                var uptime = DateTime.UtcNow - process.StartTime.ToUniversalTime();
+                var cpu = process.TotalProcessorTime.TotalSeconds / Math.Max(.001, uptime.TotalSeconds) / Environment.ProcessorCount;
+                client.Text = $"Приложение на ПК\nCPU в среднем с запуска {cpu:P1}\nRAM {process.WorkingSet64 / 1048576d:N1} МиБ";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            { client.Text = "Windows не предоставила данные процесса."; }
+        }
+        technical.Children.Add(client);
+        technical.Children.Add(ActionButton("Обновить данные ПК", ReadProcess));
+        var more = Disclosure("Технические сведения", technical);
+        more.Expanded += (_,_) => ReadProcess();
+        Details.Children.Add(Section("Возможности", 12, more, LockedAction("Изменить конфигурацию")));
     }
 
     async void Capture(TextBox host, PasswordBox password, TextBlock feedback, CheckBox? gaming = null)
@@ -124,16 +150,17 @@ public partial class MainWindow
             reading = null;
             Navigate(4);
         }
-        catch (ArgumentException) { journal.Record(Activity.InvalidEndpoint); feedback.Text = "Укажите только HTTPS-адрес локального IPv4 без пути и параметров."; }
-        catch (RouterBusyException) { journal.Record(Activity.Overloaded); feedback.Text = "Высокая нагрузка на стенд. Остальные запросы отменены."; }
-        catch (OperationCanceledException) { journal.Record(Activity.Cancelled); feedback.Text = "Чтение остановлено или время ожидания истекло."; }
+        catch (ArgumentException) { SetRouterError(false); journal.Record(Activity.InvalidEndpoint); feedback.Text = "Укажите только HTTPS-адрес локального IPv4 без пути и параметров."; }
+        catch (RouterBusyException) { SetRouterError(true); journal.Record(Activity.Overloaded); feedback.Text = "Высокая нагрузка на стенд. Остальные запросы отменены."; }
+        catch (OperationCanceledException) { if (!operation.IsCancellationRequested) SetRouterError(false); journal.Record(Activity.Cancelled); feedback.Text = "Чтение остановлено или время ожидания истекло."; }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or
             InvalidOperationException or JsonException or KeyNotFoundException or FormatException)
-        { journal.Record(Activity.Unavailable); feedback.Text = "Снимок не получен. Проверьте адрес, сертификат, доступ читателя и формат API."; }
+        { SetRouterError(false); journal.Record(Activity.Unavailable); feedback.Text = "Снимок не получен. Проверьте адрес, сертификат, доступ читателя и формат API."; }
         finally
         {
             if (gaming != null) gaming.IsEnabled = host.IsEnabled = password.IsEnabled = true;
             reading = null;
+            UpdateRouterStatus();
         }
     }
 }

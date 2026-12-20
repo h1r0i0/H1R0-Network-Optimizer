@@ -16,10 +16,10 @@ public partial class MainWindow
 
     void ShowDiagnostics()
     {
-        Details.Children.Add(new TextBlock {
-            Text = "Задержка до локального шлюза · 10 запросов ICMP\nИзмерение охватывает участок до роутера. Скорость интернета и задержку игрового сервера оно не определяет.",
-            Margin = new Thickness(4,16,4,8)
-        });
+        var panel = new StackPanel();
+        Details.Children.Add(Section("Задержка до шлюза", 10,
+            LabelText("10 запросов ICMP в локальной сети. Джиттер — средняя разница по модулю между соседними успешными ответами.", true),
+            panel));
         try
         {
             var targets = NetworkInterface.GetAllNetworkInterfaces()
@@ -28,18 +28,18 @@ public partial class MainWindow
                 .SelectMany(n => n.GetIPProperties().GatewayAddresses.Select(g => g.Address))
                 .Where(ClientChecks.LanGateway).Distinct().ToList();
             if (targets.Count == 0)
-                Details.Children.Add(new TextBlock { Text = "Нет локального IPv4-шлюза на Ethernet или Wi-Fi." });
+                panel.Children.Add(LabelText("Нет локального IPv4-шлюза на Ethernet или Wi-Fi."));
             foreach (var target in targets)
             {
-                var report = new TextBlock { Margin = new Thickness(4,4,4,12) };
-                Details.Children.Add(ActionButton($"Измерить · {target}", () => Measure(target, report)));
-                Details.Children.Add(report);
+                var report = LabelText("");
+                panel.Children.Add(ActionButton($"Измерить · {target}", () => Measure(target, report)));
+                panel.Children.Add(report);
             }
-            if (targets.Count > 0) Details.Children.Add(ActionButton("Остановить измерение", () => probe?.Cancel()));
+            if (targets.Count > 0) panel.Children.Add(ActionButton("Остановить измерение", () => probe?.Cancel()));
         }
         catch (NetworkInformationException)
         {
-            Details.Children.Add(new TextBlock { Text = "Windows не предоставила сведения о шлюзе." });
+            panel.Children.Add(LabelText("Windows не предоставила сведения о шлюзе."));
         }
     }
 
@@ -64,14 +64,17 @@ public partial class MainWindow
                     times.Add(reply.RoundtripTime);
                 if (i<9) await Task.Delay(500, session.Token);
             }
+            string jitter = times.Count < 2 ? "нет данных" :
+                $"{times.Zip(times.Skip(1), (a,b) => Math.Abs(b-a)).Average():N1} мс";
             times.Sort();
             int n = times.Count;
             journal.Record(n == 0 ? Activity.NoReply : Activity.Measured);
-            if (n==0) report.Text = "Нет ответов. Шлюз может фильтровать ICMP.";
+            double? median = n == 0 ? null : ClientChecks.Median(times);
+            SetLatency(median, 10-n);
+            if (n==0) report.Text = "Потери 100%. Шлюз может фильтровать ICMP.";
             else
             {
-                double median = ClientChecks.Median(times);
-                report.Text = $"Медиана {median:N1} мс · максимум {times[^1]} мс · без ответа {10-n} из 10";
+                report.Text = $"Ping · медиана {median:N1} мс\nМаксимум {times[^1]} мс\nДжиттер {jitter}\nПотери {(10-n)*10}% · без ответа {10-n} из 10";
             }
         }
         catch (OperationCanceledException) { journal.Record(Activity.Stopped); report.Text = "Измерение остановлено."; }
