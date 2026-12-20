@@ -78,7 +78,11 @@ public partial class MainWindow
             $"CPU {data.Cpu:N1}%   ·   RAM {data.Ram:N1}%\n" +
             (data.Received == null ? "Счётчики LAN недоступны" :
                 $"LAN с запуска интерфейса\n↓ {data.Received:N0} Б\n↑ {data.Sent:N0} Б") :
-            "Нет данных со стенда";
+            "Роутер ещё не подключён";
+        if(snapshot!=null)
+            routerStats.Text+=snapshot.SystemInfo?.Port is {} port ?
+                $"\nПорт wan · с запуска интерфейса\nRX {port.rx:N0} Б · ошибок {port.rx_errors:N0}\nTX {port.tx:N0} Б · ошибок {port.tx_errors:N0}\nOffload не проверен" :
+                "\nПорт wan · нет счётчиков";
     }
 
     void RouterPanel()
@@ -93,16 +97,16 @@ public partial class MainWindow
         var host = new TextBox { Text = endpoint, Padding = new Thickness(8) };
         var password = new PasswordBox { MaxLength = 128, Padding = new Thickness(8) };
         password.Unloaded += (_,_) => password.Clear();
-        AutomationProperties.SetName(host, "HTTPS-адрес стенда");
+        AutomationProperties.SetName(host, "Адрес роутера (HTTPS)");
         AutomationProperties.SetName(password, "Пароль h1r0-reader");
         var feedback = routerFeedback = LabelText("");
         AutomationProperties.SetLiveSetting(feedback, AutomationLiveSetting.Polite);
         Details.Children.Add(Section("Подключение", 7,
-            LabelText("HTTPS-адрес стенда"), host,
-            LabelText("Локальный IPv4, при необходимости порт. Нужен доверенный сертификат.", true),
+            LabelText("Адрес роутера (HTTPS)"), host,
+            LabelText("Введите адрес защищённой страницы роутера с https://. Нужен доверенный сертификат.", true),
             LabelText("Пароль h1r0-reader"), password,
             LabelText("Не вводите пароль администратора. Пароль читателя остаётся в памяти до окончания запроса или мониторинга.", true),
-            ActionButton("Прочитать показатели", () => Capture(host, password, feedback)), feedback));
+            ActionButton("Проверить подключение", () => Capture(host, password, feedback)), feedback));
 
         var gaming = new CheckBox {
             Content = LabelText("Экономия во время игры · опрос не чаще раза в 3 с"),

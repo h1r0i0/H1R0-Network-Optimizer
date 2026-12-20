@@ -71,7 +71,7 @@ public partial class MainWindow
     void RequestSnapshot(string title, int icon)
     {
         Details.Children.Add(Section(title, icon,
-            LabelText(routerFailure==RouterProblem.Denied?"Нет прав на чтение OpenWrt.":"Для просмотра данных прочитайте снимок со стенда.", true),
+            LabelText(routerFailure==RouterProblem.Denied?"Нет прав на чтение OpenWrt.":"Сначала подключите роутер в разделе OpenWrt.", true),
             ActionButton("Открыть OpenWrt", () => Navigate(4))));
     }
 
@@ -95,7 +95,7 @@ public partial class MainWindow
             placeholder.SetResourceReference(ForegroundProperty,"Muted");
             AutomationProperties.SetName(placeholder,"Поиск недоступен без снимка");
             Details.Children.Add(Section("Поиск по сети",11,placeholder,
-                LabelText(routerFailure==RouterProblem.Denied?"Доступ отклонён. Сведения об устройствах удалены.":"Для поиска нужен снимок OpenWrt.",true),
+                LabelText(routerFailure==RouterProblem.Denied?"Доступ отклонён. Сведения об устройствах удалены.":"Подключите роутер, чтобы увидеть устройства.",true),
                 ActionButton("Подключить роутер",()=>Navigate(4))));
             DeviceLocks();
             return;
@@ -128,7 +128,7 @@ public partial class MainWindow
                         (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)).ToArray()).Trim();
                 bool hasName = name.Length != 0;
                 if (named.IsChecked == true && !hasName) continue;
-                if (!$"{name} {device.ip} {device.mac}".Contains(term, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!$"{name} {device.ip} {device.mac} {device.reachable_v6}".Contains(term, StringComparison.OrdinalIgnoreCase)) continue;
                 var body = new StackPanel();
                 var row = Disclosure(hasName ? $"{name}\n{device.ip}" : device.ip, body);
                 AutomationProperties.SetAutomationId(row,$"DeviceRow{list.Children.Count}");
@@ -141,6 +141,8 @@ public partial class MainWindow
                     },System.Windows.Threading.DispatcherPriority.Loaded);
                     if (body.Children.Count != 0) return;
                     body.Children.Add(LabelText($"MAC  {device.mac}"));
+                    if (device.reachable_v6 is string v6)
+                        body.Children.Add(LabelText($"IPv6 · {v6}\nАктивность отмечена в кеше соседей"));
                     body.Children.Add(LabelText("Трафик и лимиты · нет данных", true));
                     body.Children.Add(LabelText("ARP · до 10 последних снимков"));
                     foreach (var sample in arpSamples.Reverse())
@@ -176,15 +178,21 @@ public partial class MainWindow
                 LabelText($"Снимок от {data.Captured:dd.MM HH:mm:ss}", true)));
         else RequestSnapshot("Состояние Wi-Fi", 2);
 
-        Details.Children.Add(Section("2,4 ГГц  ·  Дальность",2,
-            LabelText("Поддержка не подтверждена",true),
-            LabelText("Этот диапазон стоит проверить, если сигнал проходит через несколько стен.")));
-        Details.Children.Add(Section("5 ГГц  ·  Скорость",2,
-            LabelText("Поддержка не подтверждена",true),
-            LabelText("Если оба диапазона доступны, сравните скорость и задержку рядом с роутером.")));
+        foreach (bool low in new[]{true,false})
+        {
+            var radios=snapshot?.Radios?.Where(r=>(r.mhz<3000)==low).ToArray();
+            string title=low?"2,4 ГГц  ·  Дальность":"5 ГГц  ·  Скорость";
+            if(radios is not {Length:>0})
+                Details.Children.Add(Section(title,2,LabelText("Поддержка не подтверждена",true),
+                    LabelText(low?"Этот диапазон стоит проверить, если сигнал проходит через несколько стен.":
+                        "Если оба диапазона доступны, сравните скорость и задержку рядом с роутером.")));
+            else foreach(var r in radios)
+                Details.Children.Add(Section(title,2,LabelText(r.ssid??"SSID недоступен"),
+                    LabelText($"Канал {r.channel} · {r.mhz} МГц\nШирина · {r.width?.ToString()??"—"} МГц\nПередатчик · {r.dbm?.ToString("N1")??"—"} дБм")));
+        }
         Details.Children.Add(Section("Анализ эфира",10,
             LabelText("Нет данных о загрузке каналов и сигнале. Рекомендовать смену канала пока нельзя.",true),
-            Disclosure("Каких данных не хватает",LabelText("SSID, канал, ширина, мощность, уровень сигнала, число клиентов и защита сети.")),
+            Disclosure("Каких данных не хватает",LabelText("Нужны замеры занятости, уровень сигнала, число клиентов и сведения о защите сети.")),
             ActionButton("Проверить задержку",()=>Navigate(3))));
         Details.Children.Add(Section("Настройки сети", 13,
             LabelText("Изменения могут прервать подключение к роутеру.", true), LockedAction("Изменить Wi-Fi")));
@@ -195,9 +203,9 @@ public partial class MainWindow
         var profilesList = new StackPanel();
         string[] labels = ["Максимальная скорость","Сбалансированный режим","Игровой режим"];
         string[] suggestions = [
-            "Сравните передачу файла по кабелю и по Wi-Fi. Аппаратное ускорение может быть несовместимо с SQM.",
-            "Проверьте звонок и загрузку одновременно. Сравните потерю скорости и рост задержки.",
-            "Для игры сравните задержку по кабелю и Wi-Fi. Оптимизацию очередей можно оценить только под нагрузкой."
+            "Для больших загрузок. Сравните скорость по кабелю и Wi-Fi. Быстрая загрузка может мешать звонкам.",
+            "Для звонков и загрузок одновременно. Проверьте задержку во время загрузки. Скорость может снизиться.",
+            "Для игр важна ровная задержка. Сравните два замера до и во время загрузки. На маршрут до сервера это не повлияет."
         ];
         var tip = LabelText(suggestions[1],true);
         void Pick(int item)
@@ -226,12 +234,14 @@ public partial class MainWindow
         }
         Pick(1);
         Details.Children.Add(Section("Профиль рекомендаций",3,profilesList,tip,
-            LabelText("Выбор не меняет настройки роутера.",true)));
+            LabelText("Это советы. Можно выбрать другой вариант. Настройки сети не меняются.",true)));
         ShowDiagnostics();
-        Details.Children.Add(Section("Очереди и SQM", 13,
+        Details.Children.Add(Section("Задержка под нагрузкой", 13,
+            LabelText("Сначала сравните замеры. Изменения заблокированы до проверки восстановления."),
+            Disclosure("Подробнее об очередях",new StackPanel { Children={
             LabelText("Bufferbloat · нет замера"), LabelText("SQM и аппаратное ускорение · нет данных",true),
             LabelText("Для оценки роста задержки под нагрузкой нужны тесты внешнего канала. Локальный ping их не заменяет.", true),
-            LabelText("Перед включением SQM нужно сравнить CAKE и fq_codel на стенде и проверить нагрузку на процессор.", true),
+            LabelText("Перед включением SQM нужно сравнить CAKE и fq_codel на стенде и проверить нагрузку на процессор.", true)} }),
             LockedAction("Включить игровой режим"), LockedAction("Настроить SQM")));
     }
 

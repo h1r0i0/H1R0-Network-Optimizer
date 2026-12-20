@@ -14,6 +14,7 @@ class Metrics(unittest.TestCase):
         (self.root / 'net').mkdir()
         # Replace constant file paths in a test-only copy, not runtime overrides.
         script = Path('router/api').read_text().replace('/proc/', './')
+        script = script.replace('/tmp/dhcp.leases','./leases').replace('/sbin/ip','./ip').replace('/usr/sbin/iw','./iw')
         script = script.replace('/sys/class/net/br-lan/ifindex','./ifindex')
         script = script.replace('/tmp/sysinfo/model','./model').replace('/etc/openwrt_version','./build')
         script = script.replace('head -n 1 ./stat', 'head -n 1 ./first', 1)
@@ -91,3 +92,39 @@ class Metrics(unittest.TestCase):
         self.metric('wifi', failed=True)
         wireless.write_text('header\nheader\nwlan0: 0000\n')
         self.assertEqual(self.metric('wifi'), {'enabled':True})
+    def test_wan_port_is_separate(self):
+        (self.root/'net/dev').write_text('wan: 100 1 4 0 0 0 0 0 200 1 9 0 0 0 0 0\n')
+        self.assertEqual(self.metric('health')['wan_port'],dict(rx=100,tx=200,rx_errors=4,tx_errors=9))
+        self.metric('status',failed=True)
+
+    def test_correlated_names_and_ipv6(self):
+        arp='192.0.2.1 0x1 0x2 02:00:00:00:00:01 * br-lan\n'
+        (self.root/'net/arp').write_text(arp*2)
+        (self.root/'leases').write_text('4102444800 02:00:00:00:00:01 192.0.2.1 Lab-TV *\n')
+        ip=self.root/'ip'
+        ip.write_text('#!/bin/sh\necho 2001:db8::1 lladdr 02:00:00:00:00:01 REACHABLE\n')
+        ip.chmod(0o700)
+        self.assertEqual(self.metric('devices'),[dict(ip='192.0.2.1',mac='02:00:00:00:00:01',
+                                                     name='Lab-TV',reachable_v6='2001:db8::1')])
+        for bad in ['1 02:00:00:00:00:01 192.0.2.1 Old','0 02:00:00:00:00:02 192.0.2.1 Wrong',
+                    '0 02:00:00:00:00:01 192.0.2.1 "abc"']:
+            (self.root/'leases').write_text(bad+' *\n')
+            self.assertIsNone(self.metric('devices')[0]['name'])
+
+    def test_ap_metadata(self):
+        (self.root/'net/wireless').write_text('header\nheader\n')
+        iw=self.root/'iw'
+        iw.write_text("""#!/bin/sh
+echo 'Interface phy0-ap0
+ ssid Lab-5
+ type AP
+ channel 36 (5180 MHz), width: 80 MHz, center1: 5210 MHz
+ txpower 15.50 dBm
+Interface phy1-sta0
+ type managed
+ ssid ignore
+ channel 1 (2412 MHz), width: 20 MHz'
+""")
+        iw.chmod(0o700)
+        self.assertEqual(self.metric('wifi'),dict(enabled=True,radios=[
+            dict(ssid='Lab-5',mhz=5180,channel=36,width=80,dbm=15.5)]))

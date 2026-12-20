@@ -27,9 +27,11 @@ try {
         $file = (Resolve-Path -LiteralPath "$PSScriptRoot/../installer/$name").Path
         $assets += "/resource:$file,$name"
     }
-     $result = & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /langversion:5 "/out:$Output" `
-      "/win32manifest:$PSScriptRoot/setup.manifest" "/reference:$($automation.FullName)" `
-      /reference:System.Windows.Forms.dll /reference:System.Drawing.dll @assets "$PSScriptRoot/Setup.cs"
+    $source = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'Setup.cs')).Path
+    $appManifest = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'setup.manifest')).Path
+    $result = & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /langversion:5 "/out:$Output" `
+      "/win32manifest:$appManifest" "/reference:$($automation.FullName)" `
+      /reference:System.Windows.Forms.dll /reference:System.Drawing.dll @assets $source
     if ($LASTEXITCODE) { throw ("Setup compiler: "+($result -join " ")) }
     Get-FileHash -LiteralPath $Output
 } finally {

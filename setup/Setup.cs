@@ -313,6 +313,12 @@ internal sealed class Wizard : Form
                 {
                     wizard.Show();
                     wizard.Update();
+                    using (var frame = new Bitmap(wizard.Width, wizard.Height))
+                    {
+                        wizard.DrawToBitmap(frame, new Rectangle(0,0,wizard.Width,wizard.Height));
+                        using (var output = new FileStream("setup.png", FileMode.CreateNew, FileAccess.Write))
+                            frame.Save(output, System.Drawing.Imaging.ImageFormat.Png);
+                    }
                     Task.Run((Action)Smoke).GetAwaiter().GetResult();
                 }
                 else Application.Run(wizard);

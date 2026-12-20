@@ -14,11 +14,30 @@ using System.Threading.Tasks;
 
 namespace H1R0.Network;
 
-internal sealed record Neighbour(string? name, string ip, string mac);
+internal sealed record Neighbour(string? name, string ip, string mac, string? reachable_v6=null);
+internal sealed record WanPort(ulong rx,ulong tx,ulong rx_errors,ulong tx_errors);
+internal sealed record Radio(int mhz,int channel,int? width,double? dbm,string? ssid)
+{
+    internal static Radio[]? Parse(JsonElement? wifi)
+    {
+        if(wifi is not {} w || !w.TryGetProperty("radios",out var list)) return null;
+        if(!w.GetProperty("enabled").GetBoolean() || list.GetArrayLength() is <1 or >8)
+            throw new InvalidDataException();
+        var radios=list.Deserialize<Radio[]>() ?? throw new InvalidDataException();
+        foreach(var r in radios)
+            if(r is null || r.channel is <1 or >196 ||
+               (r.mhz!= (r.channel==14 ? 2484 : r.channel<=13 ? 2407+5*r.channel : 5000+5*r.channel)) ||
+               r.mhz>5895 || r.width is not (null or 20 or 40 or 80 or 160) ||
+               r.dbm is <0 or >60 || r.ssid is {Length:0 or >32} ||
+               r.ssid?.Any(c=>!char.IsAsciiLetterOrDigit(c) && !"._-".Contains(c))==true)
+               throw new InvalidDataException();
+        return radios;
+    }
+}
 internal sealed record RouterSnapshot(double Cpu, double Ram, Neighbour[] Devices,
-    bool? Wifi, ulong? Received, ulong? Sent, DateTimeOffset Captured, RouterInfo? SystemInfo = null, int? BootSeconds = null, int? InterfaceIndex = null);
+    bool? Wifi, ulong? Received, ulong? Sent, DateTimeOffset Captured, RouterInfo? SystemInfo = null, int? BootSeconds = null, int? InterfaceIndex = null, Radio[]? Radios=null);
 
-internal sealed record RouterInfo(string? Model,string? Build,int? Uptime,int? AvailableKiB)
+internal sealed record RouterInfo(string? Model,string? Build,int? Uptime,int? AvailableKiB, WanPort? Port=null)
 {
     internal static RouterInfo Parse(JsonElement health)
     {
@@ -34,8 +53,15 @@ internal sealed record RouterInfo(string? Model,string? Build,int? Uptime,int? A
         int? Number(string field,int max) =>
             health.TryGetProperty(field,out var prop) && prop.ValueKind==JsonValueKind.Number &&
             prop.TryGetInt32(out int n) && n>=0 && n<=max ? n : null;
+        WanPort? port=null;
+        if(health.TryGetProperty("wan_port",out var obj))
+        {
+            ulong Bytes(string key) => obj.GetProperty(key).TryGetUInt64(out ulong value)
+                && value<=9007199254740991UL ? value : throw new InvalidDataException();
+            port=new(Bytes("rx"),Bytes("tx"),Bytes("rx_errors"),Bytes("tx_errors"));
+        }
         return new(Text("model",80," ._()+,-"),Text("build",64,"._+-"),
-            Number("uptime_s",315576000),Number("available_kib",int.MaxValue));
+            Number("uptime_s",315576000),Number("available_kib",int.MaxValue),port);
     }
 }
 
@@ -145,6 +171,10 @@ internal static class RouterReader
             !IPAddress.TryParse(device.ip, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork ||
             ip.ToString() != device.ip)
             throw new InvalidDataException();
+        if (device.reachable_v6 is {} v6 && (v6.Length>39 ||
+            v6.Any(c=>c!=':' && !char.IsAsciiHexDigit(c)) || !IPAddress.TryParse(v6,out var addr) ||
+            addr.AddressFamily!=AddressFamily.InterNetworkV6 || addr.IsIPv6Multicast || addr.IsIPv6LinkLocal && addr.ScopeId!=0 ||
+            addr.Equals(IPAddress.IPv6Any) || addr.Equals(IPAddress.IPv6Loopback))) throw new InvalidDataException();
         return device;
     }
 
@@ -196,7 +226,7 @@ internal static class RouterReader
                         throw new InvalidDataException();
                 using var wifi = await Read(client, "/api/read_wifi", true, request);
                 details = new RouterSnapshot(cpu, ram, devices, wifi?.RootElement.GetProperty("enabled").GetBoolean(),
-                    null, null, DateTimeOffset.Now, RouterInfo.Parse(health.RootElement));
+                    null, null, DateTimeOffset.Now, RouterInfo.Parse(health.RootElement),Radios:Radio.Parse(wifi?.RootElement));
                 nextDetails = clock.Elapsed.TotalSeconds + cadence.Details;
             }
             using var status = await Read(client, "/api/read_status", true, request);

@@ -127,6 +127,11 @@ function validateDevices(devices:any){
        d.ip.split(".").some((v:string)=>Number(v)>255||String(Number(v))!==v)||
        typeof d.mac!=="string"||!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(d.mac)||
        d.name!=null&&!validName(d.name)||d.online!=null&&typeof d.online!=="boolean")throw Error()
+    if(d.reachable_v6!=null){
+      const ip=d.reachable_v6
+      if(typeof ip!=="string"||ip.length>39||!/^[0-9a-f:]+$/i.test(ip)||
+         /^(ff|::$|::1$)/i.test(ip)||new URL("https://["+ip+"]").hostname!=="["+ip+"]")throw Error()
+    }
     const id=d.ip+"-"+d.mac.toLowerCase()
     if(seen.has(id))throw Error()
     seen.add(id)
@@ -136,7 +141,7 @@ function validateDevices(devices:any){
 function showDevices(devices:any[]){
   const online=devices.filter(d=>d?.online===true).length
   put("count",devices.length&&devices.every(d=>typeof d?.online==="boolean")
-    ? online+" онлайн" : devices.length+" в ARP · онлайн неизвестно")
+    ? online+" онлайн" : devices.length+" в списке · онлайн неизвестно")
   const list=el("devices")
   const open=new Set(Array.from(list.querySelectorAll("details[open]"),node=>node.id))
   const focused=document.activeElement?.closest("details")?.id
@@ -161,6 +166,7 @@ function showDevices(devices:any[]){
     name.textContent=d?.name||"Неизвестное устройство"
     sub.textContent=d?.ip||"IP неизвестен"
     extra.textContent="MAC · "+(d?.mac||"нет данных")+" · Трафик и лимиты недоступны"
+    if(d.reachable_v6)extra.textContent+=" · IPv6 в кеше соседей "+d.reachable_v6
     name.append(sub)
     summary.append(icon,name)
     details.append(summary,extra)
@@ -286,7 +292,7 @@ async function poll(){
   try {
     let commitDetails:(()=>void)|undefined
     if(performance.now()>=nextDetail){
-      const {cpu,ram,model,build,uptime_s,available_kib}=await read("health",request.signal)
+      const {cpu,ram,model,build,uptime_s,available_kib,wan_port}=await read("health",request.signal)
       if(request!==controller)return
       if(![cpu,ram].every(n=>Number.isFinite(n)&&n>=0&&n<=100))throw Error()
       if(cpu>=85||ram>=90)return pause("Перегрузка · опрос остановлен")
@@ -308,9 +314,26 @@ async function poll(){
         facts.push("Работает "+Math.floor(uptime_s/3600)+" ч "+Math.floor(uptime_s/60%60)+" мин")
       if(typeof build==="string"&&/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(build))
         facts.push("Сборка "+build)
+      if(wan_port!==undefined){
+        const {rx,tx,rx_errors,tx_errors}=wan_port
+        if(![rx,tx,rx_errors,tx_errors].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error()
+        facts.push("Порт wan с запуска · RX "+rx+" Б, ошибок "+rx_errors+" · TX "+tx+" Б, ошибок "+tx_errors+" · offload не проверен")
+      }
+      let radioInfo=wifi===undefined?"Нет данных":wifi.enabled?"Включён":"Выключен"
+      if(wifi?.radios!==undefined){
+        if(!wifi.enabled||!Array.isArray(wifi.radios)||!wifi.radios.length||wifi.radios.length>8)throw Error()
+        for(const {channel,mhz,width,ssid,dbm} of wifi.radios){
+          if(!Number.isInteger(channel)||channel<1||channel>196||mhz>5895||
+             mhz!==(channel===14?2484:channel<=13?2407+5*channel:5000+5*channel)||
+             width!=null&&![20,40,80,160].includes(width)||
+             ssid!=null&&(typeof ssid!=="string"||!/^[A-Za-z0-9._-]{1,32}$/.test(ssid))||
+             dbm!=null&&(!Number.isFinite(dbm)||dbm<0||dbm>60))throw Error()
+          radioInfo+=" · "+(ssid??"SSID —")+" · канал "+channel+" ("+mhz+" МГц), ширина "+(width??"—")+" МГц, "+(dbm??"—")+" дБм"
+        }
+      }
       commitDetails=()=>{
         put("health",facts.join(" · "))
-        put("wifi",wifi===undefined?"Нет данных":wifi.enabled?"Включён":"Выключен")
+        put("wifi",radioInfo)
         showDevices(devices)
       }
     }
