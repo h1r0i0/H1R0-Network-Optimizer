@@ -12,7 +12,7 @@ with zipfile.ZipFile(sys.argv[2], 'x', zipfile.ZIP_DEFLATED) as z:
     for f in files:
         z.write(publish / f, 'installer/publish/' + f)
     z.writestr('installer/publish/checksums.json', manifest)
-    for f in ('Install.ps1', 'Uninstall.ps1', 'README.md'):
+    for f in ('Install.ps1', 'Update.ps1', 'Uninstall.ps1', 'README.md'):
         z.write('installer/' + f)
     for f in ('index.html','app.js','style.css','sw.js','app.webmanifest','192.png','512.png'):
         z.write('pwa/' + f)

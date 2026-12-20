@@ -88,8 +88,8 @@ try {
             if (Test-Path -LiteralPath $target) {
                 if (!(Test-Path -LiteralPath $target -PathType Leaf)) { throw "Invalid target $name" }
                 if ((Get-Item -LiteralPath $target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked target' }
+                $priorHashes[$name] = (Get-FileHash -LiteralPath $target).Hash
                 if ($target -ne $exe) {
-                    $priorHashes[$name] = (Get-FileHash -LiteralPath $target).Hash
                     Copy-Item -LiteralPath $target -Destination "$staged.old"
                     if ((Get-FileHash -LiteralPath "$staged.old").Hash -ne $priorHashes[$name]) {
                         throw 'Previous file backup mismatch'
@@ -138,7 +138,13 @@ try {
             }
             elseif (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target }
         }
-        if (Test-Path -LiteralPath $oldExe) { [IO.File]::Move($oldExe, $exe) }
+        if (Test-Path -LiteralPath $oldExe) {
+            if (((Get-Item -LiteralPath $oldExe -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                (Get-FileHash -LiteralPath $oldExe).Hash -ne $priorHashes['H1R0.Network.exe']) {
+                throw 'Invalid recovery executable'
+            }
+            [IO.File]::Move($oldExe, $exe)
+        }
         if ($markerCreated) { Remove-Item -LiteralPath $marker }
         $clean = $true
         throw

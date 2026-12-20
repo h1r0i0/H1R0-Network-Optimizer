@@ -112,7 +112,22 @@ jobs:
         with:
           persist-credentials: false
       - shell: pwsh
-        run: pwsh -NoProfile -File tests/installer.ps1
+        run: |
+          pwsh -NoProfile -File tests/installer.ps1
+          if ($LASTEXITCODE) { throw "Installer suite failed" }
+          pwsh -NoProfile -File tests/update.ps1
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Windows'
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        if: runner.os == 'Windows'
+        with:
+          python-version: '3.12'
+      - name: Build PWA for full update package
+        if: runner.os == 'Windows'
+        working-directory: pwa
+        run: node build.mjs
 
       - uses: actions/setup-dotnet@v4
         if: runner.os == 'Windows'
@@ -133,8 +148,16 @@ jobs:
           New-Item "$dest/Data" -ItemType Directory -Force | Out-Null
           Set-Content "$dest/Data/test.txt" 'fixture'
           ./installer/Install.ps1 @argsInstall
+          ./tests/windows_update.ps1 -Destination $dest -Publish (Resolve-Path publish).Path | Tee-Object -FilePath update-evidence.txt
           ./installer/Uninstall.ps1 -Destination $dest -Confirm:$false
           if ((Test-Path "$dest/H1R0.Network.exe") -or (Get-Content "$dest/Data/test.txt") -ne 'fixture') { throw 'Uninstall failed' }
+
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Windows'
+        with:
+          name: windows-update-evidence
+          path: update-evidence.txt
+          if-no-files-found: warn
 
   pwa-synthetic:
     runs-on: ubuntu-24.04
