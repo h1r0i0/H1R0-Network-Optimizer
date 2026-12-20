@@ -124,6 +124,7 @@ public partial class MainWindow : Window
             Choice("Интервал измерений на ПК", ["Обычный · 1 с","Экономный · 3 с","Минимальный · 10 с","Пауза"], interval, i=>interval=i);
             ProfilePanel();
             Details.Children.Add(Section("Хранение",13,LabelText(folder,true)));
+            UpdatePanel();
         }
         Schedule();
     }

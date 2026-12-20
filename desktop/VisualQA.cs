@@ -135,6 +135,14 @@ public partial class MainWindow
             Scroll.ScrollToEnd();
             await Task.Delay(250);
             CaptureFrame("extra-settings-end");
+            var digest=Controls<TextBox>(Details).Single(t=>System.Windows.Automation.AutomationProperties.GetName(t)=="SHA-256 архива обновления");
+            var verify=Controls<Button>(Details).Single(t=>System.Windows.Automation.AutomationProperties.GetName(t)=="Выбрать ZIP и проверить");
+            digest.Text=new string('x',64);
+            Check(!verify.IsEnabled,"Malformed archive digest");
+            digest.Text=new string('a',64);
+            Check(verify.IsEnabled,"Valid digest length");
+            digest.Clear();
+            Check(!verify.IsEnabled,"Empty digest");
             var label = (TextBlock)Controls<CheckBox>(Details).Single().Content;
             Check(label.TextWrapping==TextWrapping.Wrap && label.ActualWidth>0 &&
                 label.TranslatePoint(new Point(label.ActualWidth,0),Scroll).X<=Scroll.ViewportWidth+1,

@@ -2,6 +2,16 @@ using System;
 using System.Security.Cryptography;
 using H1R0.Network;
 
+if (args is ["--check-package", var filename, var digest])
+{
+    try
+    {
+        using var input = System.IO.File.OpenRead(filename);
+        UpdatePackage.Check(input,digest,System.Threading.CancellationToken.None);
+    }
+    catch (System.IO.InvalidDataException) { Environment.ExitCode=3; }
+    return;
+}
 byte[] key = Convert.FromBase64String(Console.ReadLine()!);
 byte[] blob = Convert.FromBase64String(Console.ReadLine()!);
 var context = "synthetic/test"u8;

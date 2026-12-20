@@ -112,6 +112,14 @@ try
     Console.WriteLine("PASS generation, replay rejection, crash reconciliation and migration");
     string key = Path.Combine(keys, Convert.ToHexString(SHA256.HashData(blob)) + ".dpapi");
     byte[] wrapped = File.ReadAllBytes(key);
+    File.Delete(key);
+    Denied(() => vault.Restore(false));
+    Denied(() => vault.Backup([1,1,1]));
+    Denied(() => vault.ExportKey(recovery+".missing",phrase));
+    Expect(true, [3,1,2]);
+    if (!PreferenceVault.Recover(file,recovery,phrase).AsSpan().SequenceEqual(new byte[]{1,2,3}))
+        throw new Exception("Exported recovery failed after key deletion");
+    Console.WriteLine("PASS missing DPAPI key denies rotation and export, separate recovery still works");
     File.WriteAllBytes(key, new byte[wrapped.Length]);
     Denied(() => vault.Restore(false));
     if (!PreferenceVault.Recover(file, recovery, phrase).AsSpan().SequenceEqual(new byte[] {1,2,3}))
