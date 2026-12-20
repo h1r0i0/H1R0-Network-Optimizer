@@ -1,0 +1,1 @@
+42 rendered WPF frames; 100 manual toggles, persisted indices, palette, 6 tiles, 7 actual sections, navigation cancellation and minimize/resume. Human review required.

@@ -1,0 +1,55 @@
+test_closed (test_adaptive.AdaptiveTests.test_closed) ... ok
+test_gaming (test_adaptive.AdaptiveTests.test_gaming) ... ok
+test_invalid (test_adaptive.AdaptiveTests.test_invalid) ... ok
+test_thresholds (test_adaptive.AdaptiveTests.test_thresholds) ... ok
+test_compare_best_and_noise (test_bench.BudgetTests.test_compare_best_and_noise) ... ok
+test_compare_blocks_failed_modes (test_bench.BudgetTests.test_compare_blocks_failed_modes) ... ok
+test_compare_requires_same_queue (test_bench.BudgetTests.test_compare_requires_same_queue) ... ok
+test_compare_tie_or_tradeoff (test_bench.BudgetTests.test_compare_tie_or_tradeoff) ... ok
+test_inclusive (test_bench.BudgetTests.test_inclusive) ... ok
+test_invalid_or_incomplete (test_bench.BudgetTests.test_invalid_or_incomplete) ... ok
+test_one_outlier_blocks (test_bench.BudgetTests.test_one_outlier_blocks) ... ok
+test_denial (test_cgi.Boundary.test_denial) ... ok
+test_policy_parity (test_cgi.Boundary.test_policy_parity) ... ok
+test_denial (test_mock_router.MockTests.test_denial) ... ok
+test_isolation (test_mock_router.MockTests.test_isolation) ... ok
+test_read (test_mock_router.MockTests.test_read) ... ok
+test_abrupt_exit (test_process_recovery.ProcessRecovery.test_abrupt_exit) ... ok
+test_boot_after_lock_contention (test_process_recovery.ProcessRecovery.test_boot_after_lock_contention) ... ok
+test_directory_sync_failure_after_replace (test_process_recovery.ProcessRecovery.test_directory_sync_failure_after_replace) ... ok
+test_invalid_state (test_process_recovery.ProcessRecovery.test_invalid_state) ... ok
+test_lost_key_or_corrupt_record_fails_closed (test_process_recovery.ProcessRecovery.test_lost_key_or_corrupt_record_fails_closed) ... ok
+test_no_observer_no_stage (test_process_recovery.ProcessRecovery.test_no_observer_no_stage) ... ok
+test_observer_exit_releases_lease (test_process_recovery.ProcessRecovery.test_observer_exit_releases_lease) ... ok
+test_observer_rejects_bad_request (test_process_recovery.ProcessRecovery.test_observer_rejects_bad_request) ... ok
+test_oom_during_staging (test_process_recovery.ProcessRecovery.test_oom_during_staging) ... ok
+test_persistent_directory_failure_is_not_success (test_process_recovery.ProcessRecovery.test_persistent_directory_failure_is_not_success) ... ok
+test_restart_discards_stale_request (test_process_recovery.ProcessRecovery.test_restart_discards_stale_request) ... ok
+test_sync_failure_preserves_previous (test_process_recovery.ProcessRecovery.test_sync_failure_preserves_previous) ... ok
+test_default_deny (test_provider_shield.ShieldTests.test_default_deny) ... ok
+test_mutations (test_provider_shield.ShieldTests.test_mutations) ... ok
+test_payload (test_provider_shield.ShieldTests.test_payload) ... ok
+test_reads (test_provider_shield.ShieldTests.test_reads) ... ok
+test_types (test_provider_shield.ShieldTests.test_types) ... ok
+test_corruption (test_rehearsal.Safety.test_corruption) ... ok
+test_denials (test_rehearsal.Safety.test_denials) ... ok
+test_parallel_and_commit (test_rehearsal.Safety.test_parallel_and_commit) ... ok
+test_recovery (test_rehearsal.Safety.test_recovery) ... ok
+test_cpu_and_ram (test_router_metrics.Metrics.test_cpu_and_ram) ... ok
+test_direction_and_missing_bridge (test_router_metrics.Metrics.test_direction_and_missing_bridge) ... ok
+test_malformed_memory (test_router_metrics.Metrics.test_malformed_memory) ... ok
+test_neighbours (test_router_metrics.Metrics.test_neighbours) ... ok
+test_no_cpu_delta (test_router_metrics.Metrics.test_no_cpu_delta) ... ok
+test_optional_identity_and_uptime (test_router_metrics.Metrics.test_optional_identity_and_uptime) ... ok
+test_wireless (test_router_metrics.Metrics.test_wireless) ... ok
+test_synthetic (test_scan.Scanner.test_synthetic) ... ok
+test_defaults (test_settings.SettingsTests.test_defaults) ... ok
+test_invalid (test_settings.SettingsTests.test_invalid) ... ok
+test_nonce_sample (test_vault.VaultTests.test_nonce_sample) ... ok
+test_rotation_and_recovery (test_vault.VaultTests.test_rotation_and_recovery) ... ok
+test_tampering (test_vault.VaultTests.test_tampering) ... ok
+
+----------------------------------------------------------------------
+Ran 50 tests in 3.037s
+
+OK

@@ -1,0 +1,9 @@
+  Router -> /workspace/project/tests/router/bin/Release/net8.0/Router.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.47
+PASS .NET cancel while awaiting HTTPS, 0.11 s
+PASS .NET timeout while awaiting HTTPS, 8.02 s
