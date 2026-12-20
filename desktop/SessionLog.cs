@@ -8,7 +8,7 @@ namespace H1R0.Network;
 internal enum Activity
 {
     LinkUp, LinkDown, AlertsUnavailable, ProfileSaved, ProfileLoaded, Locked, Reading, Received, InvalidEndpoint, Overloaded, Cancelled, Unavailable, Forgotten,
-    Measuring, Measured, NoReply, MeasurementFailed, Stopped, Backup, Exported, Restored, VaultFailure, PreferencesTemporary
+    Measuring, Measured, NoReply, MeasurementFailed, Stopped, Backup, Exported, Restored, VaultFailure, PreferencesTemporary, AccessDenied, SnapshotExpired
 }
 
 internal sealed class SessionLog
@@ -36,6 +36,8 @@ internal sealed class SessionLog
         Activity.ProfileSaved => "Профиль клиента сохранён",
         Activity.ProfileLoaded => "Профиль клиента применён",
         Activity.Locked => "Provider Shield · запись на роутер запрещена",
+        Activity.AccessDenied => "OpenWrt отказал в доступе",
+        Activity.SnapshotExpired => "Устаревший снимок удалён",
         Activity.Reading => "Запрошен снимок OpenWrt",
         Activity.Received => "Получен снимок OpenWrt",
         Activity.InvalidEndpoint => "Адрес отклонён",

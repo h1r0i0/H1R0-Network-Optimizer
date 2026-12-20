@@ -48,6 +48,7 @@ public partial class MainWindow
         if (probe != null || !ClientChecks.LanGateway(address)) return;
         using var session = new CancellationTokenSource();
         probe = session;
+        SetLatency(null,0);
         journal.Record(Activity.Measuring);
         var times = new List<long>();
         try
@@ -74,7 +75,7 @@ public partial class MainWindow
             if (n==0) report.Text = "Потери 100%. Шлюз может фильтровать ICMP.";
             else
             {
-                report.Text = $"Ping · медиана {median:N1} мс\nМаксимум {times[^1]} мс\nДжиттер {jitter}\nПотери {(10-n)*10}% · без ответа {10-n} из 10";
+                report.Text = $"Замер в {DateTime.Now:HH:mm:ss}\nPing · медиана {median:N1} мс\nМаксимум {times[^1]} мс\nДжиттер {jitter}\nПотери {(10-n)*10}% · без ответа {10-n} из 10";
             }
         }
         catch (OperationCanceledException) { journal.Record(Activity.Stopped); report.Text = "Измерение остановлено."; }

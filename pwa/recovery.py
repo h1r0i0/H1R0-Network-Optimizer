@@ -26,6 +26,8 @@ def endpoint(route):
         return route.fulfill(status=503, json={})
     if path == '/api/read_devices':
         return route.fulfill(headers={'Cache-Control':'no-store'}, content_type='application/json', body='[]')
+    if path == '/api/read_status' and state.get('denyStatus'):
+        return route.fulfill(status=403,json={})
     if path == '/api/read_status':
         return route.fulfill(headers={'Cache-Control':'no-store'}, json={'connected':None, 'rx_bytes':123, 'tx_bytes':0, 'scope':'lan'})
     raise AssertionError(path)
@@ -71,8 +73,8 @@ with sync_playwright() as pw:
     expect(info).to_contain_text('вручную')
     page.clock.fast_forward(120000)
     assert len(requests) == 4
-    for status, cpu, message in [(403,10,'Проверьте доступ'),(200,88,'Перегрузка'),
-                                 (200,101,'Проверьте доступ')]:
+    for status, cpu, message in [(401,10,'Вход отклонён'),(403,10,'Нет разрешения'),(200,88,'Перегрузка'),
+                                 (200,101,'Проверьте формат')]:
         state.update(status=status, cpu=cpu)
         before = len(requests)
         page.click('#retry')
@@ -83,7 +85,7 @@ with sync_playwright() as pw:
         state.update(bad=bad)
         before=len(requests)
         page.click('#retry')
-        expect(info).to_contain_text('Проверьте доступ')
+        expect(info).to_contain_text('Проверьте формат')
         page.clock.fast_forward(60000)
         assert len(requests)==before+1
     state.update(bad=None,status=503,cpu=20)
@@ -97,6 +99,19 @@ with sync_playwright() as pw:
     expect(page.locator('#health')).to_contain_text('Работает 1 ч 1 мин')
     expect(page.locator('#health')).to_contain_text('Сборка r1234-abc')
     expect(page.locator('#health')).to_contain_text('Доступно 32.0 МиБ')
+    state.update(denyStatus=True)
+    page.clock.fast_forward(1000)
+    expect(info).to_contain_text('Нет разрешения')
+    expect(page.locator('#model')).to_have_text('Роутер')
+    for field in ('health','devices','wifi','status'):
+        expect(page.locator('#'+field)).to_have_text('Нет данных')
+    expect(page.locator('#rx')).to_have_text('—')
+    before=len(requests)
+    page.clock.fast_forward(60000)
+    assert len(requests)==before
+    state.update(denyStatus=False)
+    page.click('#retry')
+    expect(info).to_contain_text('Интервал опроса · 1 с')
     attempts = page.evaluate('attempts')
     page.evaluate("""() => {
       const box = document.querySelector('#gaming')
@@ -110,6 +125,9 @@ with sync_playwright() as pw:
     page.clock.fast_forward(3000)
     held = page.evaluate('attempts')
     page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    expect(page.locator('#model')).to_have_text('Роутер')
+    expect(page.locator('#health')).to_have_text('Нет данных')
+    expect(page.locator('#rx')).to_have_text('—')
     assert page.evaluate('aborts') == 1, 'Pending fetch was not cancelled'
     page.clock.fast_forward(60000)
     assert page.evaluate('attempts') == held
@@ -121,5 +139,5 @@ with sync_playwright() as pw:
     before = len(requests)
     page.clock.fast_forward(120000)
     assert len(requests) == before
-    print('PASS retry intervals, exhaustion, access denial, overload, bounded no-store JSON, backoff, 31 switches, cancellation, timeout, pagehide')
+    print('PASS retry intervals, exhaustion, 401/403, mid-session revocation, cleared telemetry, overload, bounded no-store JSON, backoff, 31 switches, cancellation, timeout, pagehide')
     browser.close()

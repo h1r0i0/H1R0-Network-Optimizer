@@ -24,6 +24,19 @@ using (var badInfo = System.Text.Json.JsonDocument.Parse("""{"model":"<bad>","bu
 var uri = RouterReader.Endpoint(args[0]);
 if (uri.Host != "127.0.0.1") throw new Exception("Loopback test only");
 var identity = new NetworkCredential("h1r0-reader", Console.ReadLine());
+if (args is [_, "401" or "403"])
+{
+    try
+    {
+        await RouterReader.Capture(args[0], identity, CancellationToken.None);
+        throw new Exception("Access rejection ignored");
+    }
+    catch (RouterAccessException error) when ((int)error.Status == int.Parse(args[1]))
+    {
+        Console.WriteLine($"PASS .NET HTTP {args[1]} distinguished without further reads");
+    }
+    return;
+}
 if (args is [_, "cancel" or "timeout"])
 {
     using var pending = new CancellationTokenSource();

@@ -47,7 +47,7 @@ public partial class MainWindow
     void RequestSnapshot(string title, int icon)
     {
         Details.Children.Add(Section(title, icon,
-            LabelText("Для просмотра данных прочитайте снимок со стенда.", true),
+            LabelText(routerFailure==RouterProblem.Denied?"Нет прав на чтение OpenWrt.":"Для просмотра данных прочитайте снимок со стенда.", true),
             ActionButton("Открыть OpenWrt", () => Navigate(4))));
     }
 
@@ -71,7 +71,7 @@ public partial class MainWindow
             placeholder.SetResourceReference(ForegroundProperty,"Muted");
             AutomationProperties.SetName(placeholder,"Поиск недоступен без снимка");
             Details.Children.Add(Section("Поиск по сети",11,placeholder,
-                LabelText("Получите снимок OpenWrt, чтобы найти устройство и посмотреть его историю.",true),
+                LabelText(routerFailure==RouterProblem.Denied?"Доступ отклонён. Сведения об устройствах удалены.":"Получите снимок OpenWrt, чтобы найти устройство и посмотреть его историю.",true),
                 ActionButton("Подключить роутер",()=>Navigate(4))));
             DeviceLocks();
             return;

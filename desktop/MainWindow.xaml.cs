@@ -52,11 +52,13 @@ public partial class MainWindow : Window
 #if VISUAL_QA
         ContentRendered += VisualRun;
 #endif
+        latencyExpiry.Tick += (_,_) => SetLatency(null,0);
+        expiry.Tick += (_,_) => CheckAge(age.Elapsed);
         timer.Tick += (_,_) => Sample();
         clock.Tick += (_,_) => Theme();
-        StateChanged += (_,_) => Schedule();
+        StateChanged += (_,_) => { CheckAge(age.Elapsed); Schedule(); };
         IsVisibleChanged += (_,_) => Schedule();
-        Closed += (_,_) => { SubscribeToAvailability(false); reading?.Cancel(); probe?.Cancel(); timer.Stop(); clock.Stop(); process.Dispose(); };
+        Closed += (_,_) => { SubscribeToAvailability(false); reading?.Cancel(); probe?.Cancel(); timer.Stop(); clock.Stop(); expiry.Stop(); latencyExpiry.Stop(); process.Dispose(); };
         if (Environment.GetCommandLineArgs() is [_, "--verify-startup"])
         {
             // Installer accepts only an explicit first-render acknowledgement.

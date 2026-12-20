@@ -20,6 +20,11 @@ def run(root, scenario):
         def do_GET(self):
             requests.append(self.path)
             started.set()
+            if scenario in ('401','403'):
+                self.send_response(int(scenario))
+                self.send_header('Content-Length','0')
+                self.end_headers()
+                return
             release.wait(14)
 
     with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
@@ -59,5 +64,5 @@ if __name__ == '__main__':
                         '-keyout',str(root/'key'),'-out',str(root/'cert'),
                         '-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1'],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for case in ('cancel','timeout'):
+        for case in ('401','403','cancel','timeout'):
             run(root,case)

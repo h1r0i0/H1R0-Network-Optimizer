@@ -148,29 +148,41 @@ public partial class MainWindow
         }
     }
 
-    bool? routerFailure;
+    enum RouterProblem { Unavailable, Overloaded, Denied, Expired }
+    RouterProblem? routerFailure;
+    readonly System.Windows.Threading.DispatcherTimer latencyExpiry = new() { Interval=TimeSpan.FromMinutes(1) };
     double? lastDelay;
     int noReply;
     void SetLatency(double? median, int lost)
     {
+        latencyExpiry.Stop();
+        if (median.HasValue) latencyExpiry.Start();
         lastDelay=median;
         noReply=lost;
         UpdateRouterStatus();
     }
-    void SetRouterError(bool overload) => routerFailure=overload;
+
     void UpdateRouterStatus()
     {
 
         var connected=snapshot!=null && routerFailure==null;
         var loading=reading!=null && !connected && routerFailure==null;
-        Connection.Text=connected?"Снимок получен":loading?"Подключение…":routerFailure!=null?"Нет связи":"Нет данных";
-        Lamp.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,connected?"Good":routerFailure!=null?"Warn":"Muted");
         bool slow=lastDelay>=30;
-        StateTitle.Text=loading?"Подключение…":routerFailure==true?"Перегрузка":routerFailure==false?"Нет подключения":
-            slow?"Повышенная задержка":connected?"Только чтение":"Нет данных";
-        Health.Text=loading?"Запрашиваем данные OpenWrt":routerFailure==true?"Опрос остановлен":routerFailure==false?"Проверьте доступ к OpenWrt":
-            slow?"До локального шлюза от 30 мс":connected?"Снимок "+snapshot!.Captured.ToString("HH:mm:ss")+" · WAN не проверен":"Подключите OpenWrt для проверки сети";
-        Ring.Child=Glyph(slow?10:connected?5:12,30);
+        var (status,title,message) = routerFailure switch {
+            RouterProblem.Denied => ("Нет доступа","Доступ отклонён","Проверьте учётную запись читателя"),
+            RouterProblem.Expired => ("Нет данных","Снимок устарел","Повторите чтение в OpenWrt"),
+            RouterProblem.Overloaded => ("Перегрузка","Перегрузка","Опрос остановлен"),
+            RouterProblem.Unavailable => ("Нет связи","Нет подключения","Проверьте доступ к OpenWrt"),
+            _ when loading => ("Подключение…","Подключение…","Запрашиваем данные OpenWrt"),
+            _ when slow => (connected?"Снимок получен":"Нет данных","Повышенная задержка","До локального шлюза от 30 мс"),
+            _ when connected => ("Снимок получен","Только чтение","Снимок "+snapshot!.Captured.ToString("HH:mm:ss")+" · WAN не проверен"),
+            _ => ("Нет данных","Нет данных","Подключите OpenWrt для проверки сети")
+        };
+        Connection.Text=status;
+        StateTitle.Text=title;
+        Health.Text=message;
+        Lamp.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,connected?"Good":routerFailure!=null?"Warn":"Muted");
+        Ring.Child=Glyph(routerFailure!=null?12:slow?10:connected?5:12,30);
         if(values[2]!=null)
         {
             values[2].Text=lastDelay.HasValue?$"{lastDelay:N1} мс":"—";

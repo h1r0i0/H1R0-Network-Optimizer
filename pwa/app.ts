@@ -137,9 +137,12 @@ function showDevices(devices:any[]){
 }
 
 class TemporaryFailure extends Error {}
+class AccessFailure extends Error {}
 async function read(path:"status"|"devices"|"health"|"wifi",signal:AbortSignal){
   const response=await fetch("/api/read_"+path,{signal,headers:{Accept:"application/json"},referrerPolicy:"origin",cache:"no-store",mode:"same-origin",redirect:"error"})
     .catch(()=>{throw new TemporaryFailure()})
+  if(response.status===401)throw new AccessFailure("Вход отклонён · проверьте данные читателя")
+  if(response.status===403)throw new AccessFailure("Нет разрешения на чтение OpenWrt")
   if(response.status===503 && (path==="wifi"||path==="status"))return undefined
   if([502,503,504].includes(response.status))throw new TemporaryFailure()
   if(response.status!==200||!response.body||
@@ -186,13 +189,9 @@ function stop(){
   obsolete?.abort()
   last=undefined
 }
-function pause(reason:string){
-  stop()
-  nextDetail=0
-  paused=true
-  recovering=false
+function clearTelemetry(reason:string){
   speeds(null)
-  el("dot").dataset.state="error"
+  el("dot").dataset.state="unknown"
   put("count","")
   routerModel="Роутер"
   put("model",routerModel)
@@ -201,6 +200,14 @@ function pause(reason:string){
   put("devices","Нет данных")
   put("wifi","Нет данных")
   put("health","Нет данных")
+}
+function pause(reason:string){
+  stop()
+  nextDetail=0
+  paused=true
+  recovering=false
+  clearTelemetry(reason)
+  el("dot").dataset.state="error"
   el<HTMLButtonElement>("retry").disabled=false
   el("retry").hidden=false
 }
@@ -273,7 +280,8 @@ async function poll(){
   } catch (error) {
     if(request!==controller)return
     if(error instanceof TemporaryFailure || request.signal.aborted)reconnect()
-    else pause("Проверьте доступ и формат данных API")
+    else if(error instanceof AccessFailure)pause(error.message)
+    else pause("Проверьте формат данных API")
   } finally {
     clearTimeout(timeout)
     if(controller===request)controller=undefined
@@ -290,14 +298,17 @@ el("retry").onclick=()=>{
   wake()
 }
 function suspend(){
+  if(suspended)return
   suspended=true
   stop()
+  if(!paused)clearTelemetry("Опрос приостановлен")
 }
 function visibleAgain(){
   if(document.hidden)return suspend()
   if(!suspended)return
   suspended=false
   if(paused&&!recovering)return
+  if(!recovering)put("info","Ожидание нового замера…")
   const remaining=due-performance.now()
   if(remaining>0)arm(remaining)
   else wake()

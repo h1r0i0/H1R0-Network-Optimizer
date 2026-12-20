@@ -16,20 +16,43 @@ public partial class MainWindow
     RouterSnapshot? snapshot;
     CancellationTokenSource? reading;
     string endpoint = "";
-    TextBlock? routerStats, routerInfo;
+    TextBlock? routerStats, routerInfo, routerFeedback;
+    // 60 s slowest detail period plus allowance for the next poll and response.
+    static readonly TimeSpan SnapshotLifetime = TimeSpan.FromSeconds(90);
+    readonly System.Windows.Threading.DispatcherTimer expiry = new();
+    readonly System.Diagnostics.Stopwatch age = new();
 
-    void ForgetSnapshot()
+    void CheckAge(TimeSpan elapsed)
     {
-        routerFailure=null;
+        if (snapshot == null) return;
+        var wallAge = DateTimeOffset.Now - snapshot.Captured;
+        if (wallAge < TimeSpan.Zero || elapsed >= SnapshotLifetime || wallAge >= SnapshotLifetime)
+        {
+            ForgetSnapshot(RouterProblem.Expired);
+            if (routerFeedback != null) routerFeedback.Text="Снимок устарел. Требуется новое чтение.";
+            journal.Record(Activity.SnapshotExpired);
+        }
+    }
+
+    void ForgetSnapshot(RouterProblem? reason=null)
+    {
+        expiry.Stop();
+        age.Reset();
+        routerFailure=reason;
         snapshot = null;
         arpSamples.Clear();
         RefreshRouterCard();
+        if (reason != null && page is 1 or 2) Navigate(page);
     }
 
     void ShowSnapshot(RouterSnapshot result)
     {
         if (snapshot?.Captured != result.Captured)
         {
+            age.Restart();
+            expiry.Stop();
+            expiry.Interval=SnapshotLifetime;
+            expiry.Start();
             arpSamples.Enqueue(result);
             if (arpSamples.Count > 10) arpSamples.Dequeue();
         }
@@ -61,7 +84,7 @@ public partial class MainWindow
     {
         routerInfo = LabelText("");
         routerStats = LabelText("");
-        routerInfo.Unloaded += (sender, _) => { if (sender == routerInfo) routerStats = routerInfo = null; };
+        routerInfo.Unloaded += (sender, _) => { if (sender == routerInfo) routerStats = routerInfo = routerFeedback = null; };
         RefreshRouterCard();
         Details.Children.Add(Section("Роутер OpenWrt", 4, routerInfo,
             LabelText("WAN и аппаратная ревизия не проверены.", true), Disclosure("Системные показатели", routerStats)));
@@ -71,7 +94,7 @@ public partial class MainWindow
         password.Unloaded += (_,_) => password.Clear();
         AutomationProperties.SetName(host, "HTTPS-адрес стенда");
         AutomationProperties.SetName(password, "Пароль h1r0-reader");
-        var feedback = LabelText("");
+        var feedback = routerFeedback = LabelText("");
         AutomationProperties.SetLiveSetting(feedback, AutomationLiveSetting.Polite);
         Details.Children.Add(Section("Подключение", 7,
             LabelText("HTTPS-адрес стенда"), host,
@@ -160,12 +183,26 @@ public partial class MainWindow
             reading = null;
             Navigate(4);
         }
-        catch (ArgumentException) { SetRouterError(false); journal.Record(Activity.InvalidEndpoint); feedback.Text = "Укажите только HTTPS-адрес локального IPv4 без пути и параметров."; }
-        catch (RouterBusyException) { SetRouterError(true); journal.Record(Activity.Overloaded); feedback.Text = "Высокая нагрузка на стенд. Остальные запросы отменены."; }
-        catch (OperationCanceledException) { if (!operation.IsCancellationRequested) SetRouterError(false); journal.Record(Activity.Cancelled); feedback.Text = "Чтение остановлено или время ожидания истекло."; }
+        catch (Exception ex) when (operation.IsCancellationRequested &&
+            ex is (OperationCanceledException or IOException or HttpRequestException or RouterBusyException or InvalidDataException or JsonException))
+        {
+            journal.Record(Activity.Cancelled);
+            feedback.Text="Чтение остановлено.";
+        }
+        catch (RouterAccessException ex)
+        {
+            ForgetSnapshot(RouterProblem.Denied);
+            journal.Record(Activity.AccessDenied);
+            feedback.Text = ex.Status==HttpStatusCode.Unauthorized
+                ? "Вход отклонён. Проверьте пароль читателя."
+                : "Нет разрешения на чтение. Проверьте права h1r0-reader и адрес API.";
+        }
+        catch (ArgumentException) { ForgetSnapshot(RouterProblem.Unavailable); journal.Record(Activity.InvalidEndpoint); feedback.Text = "Укажите только HTTPS-адрес локального IPv4 без пути и параметров."; }
+        catch (RouterBusyException) { ForgetSnapshot(RouterProblem.Overloaded); journal.Record(Activity.Overloaded); feedback.Text = "Высокая нагрузка на стенд. Остальные запросы отменены."; }
+        catch (OperationCanceledException) { if (!operation.IsCancellationRequested) ForgetSnapshot(RouterProblem.Unavailable); journal.Record(Activity.Cancelled); feedback.Text = "Чтение остановлено или время ожидания истекло."; }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or
             InvalidOperationException or JsonException or KeyNotFoundException or FormatException)
-        { SetRouterError(false); journal.Record(Activity.Unavailable); feedback.Text = "Снимок не получен. Проверьте адрес, сертификат, доступ читателя и формат API."; }
+        { ForgetSnapshot(RouterProblem.Unavailable); journal.Record(Activity.Unavailable); feedback.Text = "Снимок не получен. Проверьте адрес, сертификат, доступ читателя и формат API."; }
         finally
         {
             if (gaming != null) gaming.IsEnabled = host.IsEnabled = password.IsEnabled = true;

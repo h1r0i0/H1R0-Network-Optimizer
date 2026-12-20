@@ -77,6 +77,8 @@ internal static class RouterReader
     static async Task<JsonDocument?> Read(HttpClient client, string path, bool optional, CancellationToken token)
     {
         using var response = await client.GetAsync(path, token);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            throw new RouterAccessException(response.StatusCode);
         if (optional && response.StatusCode == HttpStatusCode.ServiceUnavailable) return null;
         if (response.StatusCode != HttpStatusCode.OK ||
             response.Content.Headers.ContentType?.MediaType != "application/json" ||
@@ -166,3 +168,8 @@ internal static class RouterReader
 }
 
 internal sealed class RouterBusyException : Exception { }
+
+internal sealed class RouterAccessException(HttpStatusCode status) : Exception
+{
+    internal HttpStatusCode Status { get; } = status;
+}
