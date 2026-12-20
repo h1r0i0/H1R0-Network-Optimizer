@@ -19,6 +19,15 @@ public partial class MainWindow
     {
         if(!ok) throw new InvalidDataException(reason);
     }
+    static System.Collections.Generic.IEnumerable<T> Controls<T>(DependencyObject root) where T:DependencyObject
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            if (child is T control) yield return control;
+            foreach (var nested in Controls<T>(child)) yield return nested;
+        }
+    }
+
     void CaptureFrame(string name)
     {
         UpdateLayout();
@@ -125,6 +134,31 @@ public partial class MainWindow
             Scroll.ScrollToEnd();
             await Task.Delay(250);
             CaptureFrame("extra-settings-end");
+            var label = (TextBlock)Controls<CheckBox>(Details).Single().Content;
+            Check(label.TextWrapping==TextWrapping.Wrap && label.ActualWidth>0 &&
+                label.TranslatePoint(new Point(label.ActualWidth,0),Scroll).X<=Scroll.ViewportWidth+1,
+                "Notification caption overflows");
+            // RFC 5737 addresses, locally administered MACs. Test data never enters the transport.
+            ShowSnapshot(new RouterSnapshot(5,32,[
+                new Neighbour("QA Laptop","192.0.2.10","02:00:00:00:00:10"),
+                new Neighbour(null,"192.0.2.11","02:00:00:00:00:11")
+            ],null,null,null,DateTimeOffset.UtcNow));
+            Navigate(1);
+            await Task.Delay(260);
+            Check(Controls<Expander>(Details).Count()==2,"Device rows");
+            var named = Controls<CheckBox>(Details).Single();
+            named.IsChecked=true;
+            Check(Controls<Expander>(Details).Count()==1,"Named filter");
+            var search = Controls<TextBox>(Details).Single();
+            search.Text="192.0.2.11";
+            Check(!Controls<Expander>(Details).Any(),"Combined filter");
+            named.IsChecked=false;
+            var row=Controls<Expander>(Details).Single();
+            row.IsExpanded=true;
+            await Task.Delay(240);
+            Check(Controls<TextBlock>(row).Any(t=>t.Text.Contains("02:00:00:00:00:11")),"Selected device");
+            CaptureFrame("extra-synthetic-device");
+            ForgetSnapshot();
             File.WriteAllText(Output+"/checks.txt","42 rendered WPF frames; 100 manual toggles, persisted indices, palette, 6 tiles, 7 actual sections. Human review required.");
             Application.Current.Shutdown(0);
         }

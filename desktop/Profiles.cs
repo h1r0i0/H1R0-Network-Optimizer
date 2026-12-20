@@ -91,9 +91,10 @@ public partial class MainWindow
         }));
         Details.Children.Add(status);
         var option = new CheckBox {
-            Content = "Показывать в окне изменения доступности сети Windows",
+            Content = LabelText("Уведомлять о доступности сети Windows в окне приложения"),
             IsChecked = alerts, Margin = new Thickness(4,12,4,6)
         };
+        AutomationProperties.SetName(option,"Уведомления о доступности сети Windows");
         option.SetResourceReference(Control.ForegroundProperty, "Ink");
         option.Click += (_,_) => {
             bool requested = option.IsChecked == true;

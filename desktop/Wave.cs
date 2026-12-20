@@ -102,13 +102,16 @@ public partial class MainWindow
             var box=new StackPanel {Margin=new Thickness(0,1,0,8)};
             var line=new StackPanel {Orientation=Orientation.Horizontal};
             line.Children.Add(Glyph(new[]{8,9,10,1}[i],14,i==0?"Good":"Muted"));
-            line.Children.Add(new TextBlock {Text=labels[i],Margin=new Thickness(4,0,0,0),Foreground=(Brush)FindResource("Muted")});
+            line.Children.Add(new TextBlock {Text=labels[i],Margin=new Thickness(4,0,0,0)});
             ((TextBlock)line.Children[1]).SetResourceReference(ForegroundProperty,"Muted");
             box.Children.Add(line);
             values[i]=new TextBlock {Text="—",FontSize=19,FontWeight=FontWeights.SemiBold};
             if(i==0)values[i].SetResourceReference(ForegroundProperty,"Good");
             AutomationProperties.SetName(values[i],labels[i]);
-            box.Children.Add(values[i]);
+            box.Children.Add(new Viewbox {
+                Child=values[i], StretchDirection=System.Windows.Controls.StretchDirection.DownOnly,
+                HorizontalAlignment=HorizontalAlignment.Left
+            });
             Metrics.Children.Add(box);
         }
         string[] hints=["","Доступ и скорость","Каналы и сигнал","Пинг и приоритеты","Управление","Контроль доступа","Профили и копии"];

@@ -1,0 +1,2 @@
+# Preserve exact bytes covered by the Windows runner's SHA-256 manifest.
+evidence/windows-qa/** -text

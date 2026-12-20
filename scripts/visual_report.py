@@ -119,6 +119,15 @@ def build(folder, sha):
 
     pages[0].save(folder / "visual-report.pdf", save_all=True, append_images=pages[1:],
                   resolution=160, quality=96, subsampling=0, title="H1R0 Network | Windows")
+    (folder / "audit.txt").write_text(
+        f"Revision {sha}\n{monitor}\n"
+        "42 WPF captures. See geometry.txt, structural.json, restart.txt and checks.txt.\n"
+        "extra-synthetic-device uses isolated documentation addresses. "
+        "extra-overload and extra-unavailable exercise injected UI error states.\n"
+        "Compare reference-actual.png and before-after.png. Inspect text clipping, gaps, "
+        "keyboard focus and palette contrast on contact sheets before signoff.\n"
+        "Pending expert acceptance and physical Windows, Safari and OpenWrt tests.\n",
+        encoding="utf-8", newline="\n")
     manifest = folder / "manifest.sha256"
     with manifest.open("w", encoding="utf-8", newline="\n") as out:
         for path in sorted(folder.iterdir()):
