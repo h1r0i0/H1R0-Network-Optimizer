@@ -173,15 +173,30 @@ jobs:
           path: update-evidence.txt
           if-no-files-found: warn
 
+  windows-setup:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet publish desktop -c Release -r win-x64 --self-contained false -o publish
       - name: Compile and exercise Windows GUI setup
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          ./setup/Build.ps1 -Publish publish -Output H1R0.Network.Setup.exe
-          ./tests/setup.ps1 -Setup H1R0.Network.Setup.exe
-          (Get-FileHash H1R0.Network.Setup.exe).Hash | Set-Content setup.sha256
+          try {
+            ./setup/Build.ps1 -Publish publish -Output H1R0.Network.Setup.exe
+            ./tests/setup.ps1 -Setup H1R0.Network.Setup.exe
+            (Get-FileHash H1R0.Network.Setup.exe).Hash | Set-Content setup.sha256
+          } catch {
+            $reason = ($_.Exception.Message -replace '[\r\n]+',' ')
+            Write-Output "::error::Setup failed $reason"
+            throw
+          }
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'Windows'
         with:
           name: windows-setup-lab
           path: |

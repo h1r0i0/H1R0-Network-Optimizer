@@ -10,7 +10,7 @@ try {
     }
     if ($process.ExitCode -ne 0) {
         Get-Content -LiteralPath $log
-        throw "Setup smoke test failed ($($process.ExitCode))"
+        throw "Setup smoke test failed ($($process.ExitCode)) $(Get-Content -Raw -LiteralPath $log)"
     }
     Write-Output 'GUI, Desktop Runtime check, portable install, startup, repair, preservation and profile reset passed.'
 } finally {

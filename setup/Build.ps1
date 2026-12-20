@@ -3,9 +3,10 @@
 param([string]$Publish = 'publish', [string]$Output = 'H1R0.Network.Setup.exe')
 $ErrorActionPreference = 'Stop'
 $compiler = Join-Path $env:windir 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-$automation = Get-ChildItem (Join-Path $env:windir 'Microsoft.NET/assembly/GAC_MSIL/System.Management.Automation') -Recurse -Filter System.Management.Automation.dll |
-    Where-Object { $_.Directory.Name -eq 'v4.0_3.0.0.0__31bf3856ad364e35' } | Select-Object -First 1
-if (!$automation) { throw 'Windows PowerShell 5.1 is required' }
+$ps51 = Join-Path $env:windir 'System32/WindowsPowerShell/v1.0/powershell.exe'
+$library = & $ps51 -NoProfile -NonInteractive -Command '[System.Management.Automation.PowerShell].Assembly.Location'
+if ($LASTEXITCODE -or !$library) { throw 'Windows PowerShell 5.1 is required' }
+$automation = Get-Item -LiteralPath $library
 if (Test-Path -LiteralPath $Output) { throw 'Use a new output file' }
 $work = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid())
 New-Item $work -ItemType Directory | Out-Null
@@ -26,10 +27,10 @@ try {
         $file = (Resolve-Path -LiteralPath "$PSScriptRoot/../installer/$name").Path
         $assets += "/resource:$file,$name"
     }
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /langversion:5 "/out:$Output" `
+     $result = & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /langversion:5 "/out:$Output" `
       "/win32manifest:$PSScriptRoot/setup.manifest" "/reference:$($automation.FullName)" `
       /reference:System.Windows.Forms.dll /reference:System.Drawing.dll @assets "$PSScriptRoot/Setup.cs"
-    if ($LASTEXITCODE) { throw 'Setup build failed' }
+    if ($LASTEXITCODE) { throw ("Setup compiler: "+($result -join " ")) }
     Get-FileHash -LiteralPath $Output
 } finally {
     Remove-Item -LiteralPath $work -Force -Recurse
