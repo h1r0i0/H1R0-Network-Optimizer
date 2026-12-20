@@ -1,3 +1,4 @@
 # Preserve exact bytes covered by the Windows runner's SHA-256 manifest.
 evidence/windows-qa/** -text
 evidence/1cf1fac/** -text whitespace=cr-at-eol
+evidence/4fd1270/** -text whitespace=cr-at-eol
