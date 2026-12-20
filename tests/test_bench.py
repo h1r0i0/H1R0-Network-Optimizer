@@ -1,6 +1,6 @@
 from io import StringIO
 from unittest import TestCase
-from src.bench import analyze, FIELDS
+from src.bench import analyze, compare_modes, FIELDS, MODES
 
 
 def data(runs=(1,2,3,4,5), **override):
@@ -31,3 +31,37 @@ class BudgetTests(TestCase):
                        dict(idle_cpu_pct='NaN'),dict(idle_ms='Infinity'),dict(loaded_p95_ms=-2),
                        dict(mode='Hybrid'),dict(router_bytes=0),dict(closed_requests=.5)):
             self.assertRaises(ValueError, analyze, data(**kwargs))
+
+    def comparisons(self, **overrides):
+        lines = [','.join(FIELDS)]
+        for mode in MODES:
+            for i in range(1,6):
+                sample = data(runs=[1], mode=mode, queue='unchanged', **overrides.get(mode, {}))
+                parts = sample.getvalue().splitlines()[1].split(',')
+                parts[2] = str(i)
+                lines.append(','.join(parts))
+        return analyze(StringIO('\n'.join(lines)))
+
+    def test_compare_tie_or_tradeoff(self):
+        self.assertEqual(compare_modes(self.comparisons()), MODES)
+        tradeoff = self.comparisons(Lite=dict(down_mbps=100,up_mbps=10),
+                                    Hybrid=dict(idle_ms=5,loaded_p95_ms=39))
+        self.assertEqual(compare_modes(tradeoff), ('Lite','Hybrid'))
+
+    def test_compare_requires_same_queue(self):
+        results = self.comparisons()
+        results['Lite','CAKE'] = results.pop(('Lite','unchanged'))
+        self.assertRaises(ValueError, compare_modes, results)
+
+    def test_compare_blocks_failed_modes(self):
+        results = self.comparisons(Lite=dict(closed_requests=1),Hybrid=dict(monitor_cpu_pct=4))
+        self.assertEqual(compare_modes(results), ('Minimal',))
+        failures = {mode:dict(closed_requests=1) for mode in MODES}
+        self.assertEqual(compare_modes(self.comparisons(**failures)), ())
+
+    def test_compare_best_and_noise(self):
+        results = self.comparisons(Hybrid=dict(idle_ms=5,loaded_p95_ms=38))
+        self.assertEqual(compare_modes(results), ('Hybrid',))
+        noise = self.comparisons(Lite=dict(down_mbps=105,up_mbps=11),
+                                 Hybrid=dict(down_mbps=100,up_mbps=10))
+        self.assertEqual(compare_modes(noise), ('Lite','Hybrid'))
