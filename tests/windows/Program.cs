@@ -93,6 +93,22 @@ try
         throw new Exception("Migration failed");
     File.WriteAllBytes(legacyFile, v1);
     Denied(() => migrated.Restore(false));
+    var portable = Directory.CreateDirectory(Path.Combine(root.FullName, "portable")).FullName;
+    string moved = portable + "-moved";
+    var portableVault = new PreferenceVault(portable, keys);
+    portableVault.Backup([1,0,0]);
+    portableVault.Backup([2,1,2]);
+    Directory.Move(portable, moved);
+    var movedVault = new PreferenceVault(moved, keys);
+    if (!movedVault.Restore(false).AsSpan().SequenceEqual(new byte[] {2,1,2}))
+        throw new Exception("Portable move lost current version");
+    movedVault.Backup([0,1,3]);
+    if (!movedVault.Restore(true).AsSpan().SequenceEqual(new byte[] {2,1,2}))
+        throw new Exception("Rotation after move lost previous version");
+    var copy = Directory.CreateDirectory(portable + "-stale").FullName;
+    File.Copy(Path.Combine(moved,"appearance.h1vault.previous"), Path.Combine(copy,"appearance.h1vault"));
+    Denied(() => new PreferenceVault(copy,keys).Restore(false));
+    Console.WriteLine("PASS portable relocation and rejection of stale clone");
     Console.WriteLine("PASS generation, replay rejection, crash reconciliation and migration");
     string key = Path.Combine(keys, Convert.ToHexString(SHA256.HashData(blob)) + ".dpapi");
     byte[] wrapped = File.ReadAllBytes(key);

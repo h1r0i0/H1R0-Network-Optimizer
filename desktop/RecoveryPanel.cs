@@ -21,7 +21,7 @@ public partial class MainWindow
             Margin = new Thickness(4,12,4,8) };
         panel.SetResourceReference(Control.ForegroundProperty, "Ink");
         controls.Children.Add(new TextBlock {
-            Text = "До переноса папки сохраните копию и экспортируйте ключ. Локальная история привязана к пути. Сохраните файл appearance.h1vault до следующего резервирования. Для каждой копии нужен свой ключ .h1key. Храните их отдельно.\n\nВведите уникальную парольную фразу от 16 символов. При её потере перенос станет невозможным.",
+            Text = "До переноса папки сохраните копию и экспортируйте ключ. История доступна только в текущем профиле Windows. Сохраните файл appearance.h1vault до следующего резервирования. Для каждой копии нужен свой ключ .h1key. Храните их отдельно.\n\nВведите уникальную парольную фразу от 16 символов. При её потере перенос станет невозможным.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4,8,4,8)
         });
         PasswordBox Field(string caption)
@@ -51,7 +51,7 @@ public partial class MainWindow
                 confirmation = ReadPhrase(repeat);
                 if (chars.AsSpan().Trim().Length < 16 || (export && !chars.AsSpan().SequenceEqual(confirmation)))
                 {
-                    MessageBox.Show(this, "Нужно не менее 16 символов. При сохранении введите одинаковые фразы.");
+                    WaveDialog("Secure Vault", "Нужно не менее 16 символов. При сохранении введите одинаковые фразы.");
                     return;
                 }
                 const string filter = "Ключ восстановления (*.h1key)|*.h1key";
@@ -65,7 +65,7 @@ public partial class MainWindow
                         throw new InvalidDataException();
                     await Task.Run(() => new PreferenceVault(folder).ExportKey(path, chars));
                     journal.Record(Activity.Exported);
-                    if (IsVisible) MessageBox.Show(this, "Ключ сохранён и проверен. Исходная копия находится в " +
+                    if (IsVisible) WaveDialog("Secure Vault", "Ключ сохранён и проверен. Исходная копия находится в " +
                         Path.Combine(folder, "appearance.h1vault"));
                 }
                 else
@@ -82,7 +82,7 @@ public partial class MainWindow
                 or CryptographicException or NotSupportedException or ArgumentException)
             {
                 journal.Record(Activity.VaultFailure);
-                if (IsVisible) MessageBox.Show(this, "Не удалось проверить ключ. Проверьте фразу, пару файлов и доступ к папке. Для экспорта укажите новое имя.");
+                if (IsVisible) WaveDialog("Secure Vault", "Не удалось проверить ключ. Проверьте фразу, пару файлов и доступ к папке. Для экспорта укажите новое имя.");
             }
             finally
             {

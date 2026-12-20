@@ -36,6 +36,6 @@ public partial class MainWindow
             foreach (var line in journal.Lines()) writer.WriteLine(line);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-        { MessageBox.Show(this, "Не удалось создать журнал. Выберите доступную папку и новое имя файла."); }
+        { WaveDialog("Журнал", "Не удалось создать журнал. Выберите доступную папку и новое имя файла."); }
     }
 }

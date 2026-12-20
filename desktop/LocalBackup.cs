@@ -29,7 +29,7 @@ public partial class MainWindow
             {
                 vault.Backup([(byte)mode, (byte)palette, (byte)interval]);
                 journal.Record(Activity.Backup);
-                MessageBox.Show(this, "Копия настроек клиента создана и проверена.");
+                WaveDialog("Secure Vault", "Копия настроек клиента создана и проверена.");
                 return;
             }
             byte[] data = vault.Restore(previous.Value);
@@ -39,15 +39,14 @@ public partial class MainWindow
             UnauthorizedAccessException or CryptographicException or NotSupportedException)
         {
             journal.Record(Activity.VaultFailure);
-            MessageBox.Show(this, "Операция отменена. Проверьте доступ к файлам, профиль Windows и целостность копии.");
+            WaveDialog("Secure Vault", "Операция отменена. Проверьте доступ к файлам, профиль Windows и целостность копии.");
         }
     }
 
     void ApplyPreferences(byte[] data, bool imported=false)
     {
-        if (MessageBox.Show(this, (imported ? "Версия внешней копии не сверяется с локальной историей.\n" : "") + "Заменить тему, палитру и интервал измерений на ПК?",
-            "Secure Vault", MessageBoxButton.YesNo, MessageBoxImage.Question,
-            MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!WaveDialog("Secure Vault", (imported ? "Версия внешней копии не сверяется с локальной историей.\n" : "") + "Заменить тему, палитру и интервал измерений на ПК?",
+            "Восстановить")) return;
         (mode, palette, interval) = (data[0], data[1], data[2]);
         journal.Record(Activity.Restored);
         Save();

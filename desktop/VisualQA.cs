@@ -28,13 +28,14 @@ public partial class MainWindow
         }
     }
 
-    void CaptureFrame(string name)
+    void CaptureFrame(string name, Window? target=null)
     {
-        UpdateLayout();
-        var dpi=VisualTreeHelper.GetDpi(this);
-        var bmp=new RenderTargetBitmap((int)Math.Round(ActualWidth*dpi.DpiScaleX),
-            (int)Math.Round(ActualHeight*dpi.DpiScaleY),dpi.PixelsPerInchX,dpi.PixelsPerInchY,PixelFormats.Pbgra32);
-        bmp.Render(this);
+        target ??= this;
+        target.UpdateLayout();
+        var dpi=VisualTreeHelper.GetDpi(target);
+        var bmp=new RenderTargetBitmap((int)Math.Round(target.ActualWidth*dpi.DpiScaleX),
+            (int)Math.Round(target.ActualHeight*dpi.DpiScaleY),dpi.PixelsPerInchX,dpi.PixelsPerInchY,PixelFormats.Pbgra32);
+        bmp.Render(target);
         var png=new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bmp));
         using var file=File.Create(System.IO.Path.Combine(Output,name+".png"));
@@ -159,6 +160,16 @@ public partial class MainWindow
             Check(Controls<TextBlock>(row).Any(t=>t.Text.Contains("02:00:00:00:00:11")),"Selected device");
             CaptureFrame("extra-synthetic-device");
             ForgetSnapshot();
+            var saved = (mode,palette,interval);
+            bool inspected = false;
+            inspectDialog = (dialog,cancel) => {
+                inspected = cancel.IsDefault && cancel.IsCancel && cancel.IsKeyboardFocused;
+                CaptureFrame("extra-restore-dialog",dialog);
+                Click(cancel);
+            };
+            try { ApplyPreferences([0,0,0], imported:true); }
+            finally { inspectDialog=null; }
+            Check(inspected && saved==(mode,palette,interval),"Cancel restore without changing preferences");
             File.WriteAllText(Output+"/checks.txt","42 rendered WPF frames; 100 manual toggles, persisted indices, palette, 6 tiles, 7 actual sections. Human review required.");
             Application.Current.Shutdown(0);
         }

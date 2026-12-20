@@ -66,8 +66,8 @@ public partial class MainWindow
         slot.SelectionChanged += (_,_) => status.Text = "";
         Details.Children.Add(ActionButton("Сохранить текущие настройки в профиль", () => {
             if (slot.SelectedIndex < 0) return;
-            if (MessageBox.Show(this, "Записать текущие настройки в выбранный профиль? Прежние значения будут заменены.",
-                "Профили", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (!WaveDialog("Профили", "Записать текущие настройки в выбранный профиль? Прежние значения будут заменены.",
+                "Записать")) return;
             try
             {
                 profiles.Save(slot.SelectedIndex + 1, mode, palette, interval);

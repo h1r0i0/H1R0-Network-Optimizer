@@ -34,7 +34,7 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
         output.Flush(true);
     }
 
-    byte[] LocalKey(byte[] blob, bool legacyOnly = false)
+    byte[] KeyMaterial(byte[] blob, bool legacyOnly = false)
     {
         byte[] wrapped = ReadLimited(KeyFile(blob), 16384);
         if (!legacyOnly)
@@ -43,6 +43,26 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
             catch (CryptographicException) { /* Pre-history v1 key, authenticated below. */ }
         }
         return ProtectedData.Unprotect(wrapped, Context.ToArray(), DataProtectionScope.CurrentUser);
+    }
+
+    byte[] LocalKey(byte[] blob, bool legacyOnly = false)
+    {
+        byte[] material = KeyMaterial(blob, legacyOnly);
+        if (material.Length == 32) return material;
+        try
+        {
+            if (material.Length != 64 || legacyOnly) throw new InvalidDataException();
+            return material[..32];
+        }
+        finally { CryptographicOperations.ZeroMemory(material); }
+    }
+
+    byte[]? MovedHistory()
+    {
+        if (!File.Exists(current)) return null;
+        byte[] material = KeyMaterial(ReadLimited(current, Limit));
+        try { return material.Length == 64 ? material[32..] : null; }
+        finally { CryptographicOperations.ZeroMemory(material); }
     }
 
     static byte[] Verify(byte[] key, byte[] blob)
@@ -69,8 +89,22 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
     {
         var state = history.Load();
         if (state != null)
-            return state.Pending.AsSpan().SequenceEqual(VaultHistory.Empty)
-                ? state : history.Resolve(state, Digest(current));
+        {
+            if (!state.Pending.AsSpan().SequenceEqual(VaultHistory.Empty))
+            {
+                var actual = Digest(current);
+                // A stale clone in a new folder cannot cancel a pending rotation.
+                if (history.NeedsBinding && !actual.AsSpan().SequenceEqual(state.Pending))
+                    throw new InvalidDataException();
+                state = history.Resolve(state, actual);
+            }
+            if (history.NeedsBinding)
+            {
+                Decode(CheckedBlob(state, false));
+                history.Bind();
+            }
+            return state;
+        }
 
         // Pin authenticated legacy files once. Never enrol a tracked file as legacy.
         byte[] Enrol(string path)
@@ -102,7 +136,7 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
     {
         using var guard = new FileStream(current + ".lock", FileMode.OpenOrCreate,
             FileAccess.ReadWrite, FileShare.None);
-        var history = new VaultHistory(Keys, current);
+        var history = new VaultHistory(Keys, current, MovedHistory);
         using var lease = history.Lock();
         var blob = CheckedBlob(History(history), false);
         byte[] key = LocalKey(blob);
@@ -130,7 +164,7 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
     {
         using var guard = new FileStream(current + ".lock", FileMode.OpenOrCreate,
             FileAccess.ReadWrite, FileShare.None);
-        var history = new VaultHistory(Keys, current);
+        var history = new VaultHistory(Keys, current, MovedHistory);
         using var lease = history.Lock();
         return Decode(CheckedBlob(History(history), previous));
     }
@@ -142,7 +176,7 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
         Directory.CreateDirectory(Keys);
         using var guard = new FileStream(current + ".lock", FileMode.OpenOrCreate,
             FileAccess.ReadWrite, FileShare.None);
-        var history = new VaultHistory(Keys, current);
+        var history = new VaultHistory(Keys, current, MovedHistory);
         using var lease = history.Lock();
         var state = History(history);
         bool exists = state.Generation != 0;
@@ -153,7 +187,10 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
         try
         {
             var blob = VaultEnvelope.Seal(key, preferences, Context);
-            var wrapped = ProtectedData.Protect(key, TrackedKey.ToArray(), DataProtectionScope.CurrentUser);
+            byte[] material = [.. key, .. history.Id];
+            byte[] wrapped;
+            try { wrapped = ProtectedData.Protect(material, TrackedKey.ToArray(), DataProtectionScope.CurrentUser); }
+            finally { CryptographicOperations.ZeroMemory(material); }
             WriteNew(KeyFile(blob), wrapped);
             WriteNew(staged, blob);
             if (!CryptographicOperations.FixedTimeEquals(Decode(ReadLimited(staged, Limit)), preferences))

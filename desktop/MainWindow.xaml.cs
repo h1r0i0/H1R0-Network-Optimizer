@@ -145,7 +145,7 @@ public partial class MainWindow : Window
             profiles.Save(0, mode, palette, interval);
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             journal.Record(Activity.PreferencesTemporary);
-            MessageBox.Show(this,"Настройки действуют только до закрытия окна. Нет доступа к папке данных.");
+            WaveDialog("Настройки","Настройки действуют только до закрытия окна. Нет доступа к папке данных.");
         }
     }
 
