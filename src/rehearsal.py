@@ -18,11 +18,16 @@ from src.vault import Vault
 CONTEXT = b'h1r0/offline-rehearsal/v1'
 
 
+class RecoveryUnconfirmed(OSError):
+    """Do not report success or accept another transaction after this failure."""
+
+
 class Rehearsal:
     def __init__(self, directory: Path, vault: Vault, *, timeout=30):
         if type(timeout) is not int or not 1 <= timeout <= 30:
             raise ValueError('Invalid timeout')
         self.timeout = timeout
+        self.recovery_unconfirmed = False
         self.root = directory
         self.vault = vault
         self.state = directory / 'fixture.bin'
@@ -62,7 +67,7 @@ class Rehearsal:
                 or not 0 < tx['expires'] < math.inf):
             raise ValueError('Invalid transaction')
 
-    def store(self, record):
+    def store(self, record, *, fallback=None):
         self.validate(record)
         blob = self.vault.seal(json.dumps(record).encode(), CONTEXT)
         path = None
@@ -75,11 +80,24 @@ class Rehearsal:
             if json.loads(self.vault.restore(path.read_bytes(), CONTEXT)) != record:
                 raise ValueError('Verification failed')
             os.replace(path, self.state)
-            fd = os.open(self.root, os.O_DIRECTORY)
             try:
-                os.fsync(fd)
-            finally:
-                os.close(fd)
+                fd = os.open(self.root, os.O_DIRECTORY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+            except (OSError, MemoryError) as failure:
+                # The new name is already visible. Revert under the same
+                # transaction lock, without recursively retrying a bad disk.
+                if fallback is None:
+                    self.recovery_unconfirmed = True
+                    raise RecoveryUnconfirmed('Directory sync failed') from failure
+                try:
+                    self.store(dict(current=fallback, pending=None))
+                except (OSError, MemoryError, ValueError) as recovery:
+                    self.recovery_unconfirmed = True
+                    raise RecoveryUnconfirmed('Rollback not confirmed') from recovery
+                raise
         finally:
             if path is not None:
                 path.unlink(missing_ok=True)
@@ -89,6 +107,8 @@ class Rehearsal:
                 or not all(v is True for v in (online, dns, memory_ok))):
             raise PermissionError('Preflight denied')
         with self.locked():
+            if self.recovery_unconfirmed:
+                raise RecoveryUnconfirmed('Observer requires independent recovery')
             record = self.load()
             if record['pending'] is not None:
                 raise BlockingIOError('Busy')
@@ -96,11 +116,13 @@ class Rehearsal:
             record['pending'] = dict(previous=record['current'], token=token,
                                      expires=time.monotonic() + self.timeout)
             record['current'] = seconds
-            self.store(record)
+            self.store(record, fallback=record["pending"]["previous"])
             return token
 
     def check(self, *, token=None, online=False, dns=False, boot=False, abort=False):
         with self.locked():
+            if self.recovery_unconfirmed:
+                raise RecoveryUnconfirmed('Observer requires independent recovery')
             record = self.load()
             tx = record['pending']
             if tx:
@@ -112,7 +134,7 @@ class Rehearsal:
                 else:
                     return 'pending'
                 record['pending'] = None
-                self.store(record)
+                self.store(record, fallback=tx["previous"])
             return record['current']
 
     def supervise(self, *, boot=False):

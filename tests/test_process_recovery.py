@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from src.rehearsal import Rehearsal
+from src.rehearsal import Rehearsal, RecoveryUnconfirmed
 from src.vault import Vault, VaultError
 
 
@@ -150,3 +150,41 @@ class ProcessRecovery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.lab.store(record)
         self.assertFalse(self.lab.state.exists())
+
+    def test_directory_sync_failure_after_replace(self):
+        ok = dict(online=True, dns=True, memory_ok=True)
+        for phase in ('stage','confirm'):
+            with self.subTest(phase=phase):
+                self.lab.store(dict(current=3, pending=None))
+                if phase == 'confirm':
+                    token = self.lab.start(1, **ok)
+                # First sync persists the temporary file. Second sync fails
+                # after os.replace. Recovery still has a functioning disk.
+                faults = [None, OSError('directory sync'), None, None]
+                with patch('src.rehearsal.os.fsync', side_effect=faults):
+                    with self.assertRaises(OSError):
+                        if phase == 'stage':
+                            self.lab.start(1, **ok)
+                        else:
+                            self.lab.check(token=token, online=True, dns=True)
+                self.assertEqual(self.lab.load(), dict(current=3, pending=None))
+
+    def test_oom_during_staging(self):
+        self.lab.store(dict(current=3, pending=None))
+        with patch.object(Vault, 'seal', side_effect=MemoryError):
+            with self.assertRaises(MemoryError):
+                self.lab.start(1, online=True, dns=True, memory_ok=True)
+        self.assertEqual(self.lab.load(), dict(current=3, pending=None))
+
+    def test_persistent_directory_failure_is_not_success(self):
+        self.lab.store(dict(current=3, pending=None))
+        faults = [None, OSError('directory sync'), None, OSError('still unavailable')]
+        with patch('src.rehearsal.os.fsync', side_effect=faults) as sync:
+            with self.assertRaises(RecoveryUnconfirmed):
+                self.lab.start(1, online=True, dns=True, memory_ok=True)
+            self.assertEqual(sync.call_count, 4)
+        self.assertEqual(self.lab.load(), dict(current=3, pending=None))
+        with self.assertRaises(RecoveryUnconfirmed):
+            self.lab.start(1, online=True, dns=True, memory_ok=True)
+        with self.assertRaises(RecoveryUnconfirmed):
+            self.lab.supervise(boot=True)
