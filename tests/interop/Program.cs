@@ -12,6 +12,7 @@ if (args is ["--check-package", var filename, var digest])
     catch (System.IO.InvalidDataException) { Environment.ExitCode=3; }
     return;
 }
+FeedTests.Run().GetAwaiter().GetResult();
 byte[] key = Convert.FromBase64String(Console.ReadLine()!);
 byte[] blob = Convert.FromBase64String(Console.ReadLine()!);
 var context = "synthetic/test"u8;

@@ -73,8 +73,12 @@ public partial class MainWindow
 
     void Fade(UIElement target)
     {
-        if (SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast)
-            target.BeginAnimation(OpacityProperty,new DoubleAnimation(target.Opacity < 1 ? target.Opacity : .68,1,TimeSpan.FromMilliseconds(160)) { FillBehavior=FillBehavior.Stop });
+        bool animate=SystemParameters.ClientAreaAnimation;
+#if VISUAL_QA
+        animate |= exerciseAnimation;
+#endif
+        if (animate && !SystemParameters.HighContrast)
+            target.BeginAnimation(OpacityProperty,new DoubleAnimation(target.Opacity < 1 ? target.Opacity : .68,1,TimeSpan.FromMilliseconds(220)) { FillBehavior=FillBehavior.Stop });
     }
 
     void NavigateKey(object sender, KeyEventArgs e)

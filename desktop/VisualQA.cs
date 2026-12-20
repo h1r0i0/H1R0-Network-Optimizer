@@ -94,20 +94,24 @@ public partial class MainWindow
         Reset();
     }
 
+    bool exerciseAnimation;
     async Task CaptureTransition()
     {
         // Sample WPF render output and actual elapsed times, independent of display refresh.
+        exerciseAnimation=true;
         var watch=System.Diagnostics.Stopwatch.StartNew();
         Navigate(1);
         for(int frame=0; frame<3; frame++)
         {
-            if (frame>0) await Task.Delay(frame==1?50:180);
+            if (frame>0) await Task.Delay(frame==1?65:260);
             var elapsed=watch.Elapsed.TotalMilliseconds;
             var opacity=Rail.Children[1].Opacity;
             CaptureFrame($"extra-transition-{frame}");
             File.AppendAllText(Output+"/transition.txt",
-                FormattableString.Invariant($"frame={frame} elapsed_ms={elapsed:F1} opacity={opacity:F3} animation={SystemParameters.ClientAreaAnimation} contrast={SystemParameters.HighContrast}\n"));
+                FormattableString.Invariant($"frame={frame} elapsed_ms={elapsed:F1} opacity={opacity:F3} QAOverride=true systemAnimation={SystemParameters.ClientAreaAnimation} contrast={SystemParameters.HighContrast}\n"));
         }
+        exerciseAnimation=false;
+        Check(Rail.Children[1].Opacity==1,"Unfinished transition");
     }
 
     void CaptureFrame(string name, Window? target=null)

@@ -58,13 +58,14 @@ public partial class MainWindow : Window
         clock.Tick += (_,_) => Theme();
         StateChanged += (_,_) => { CheckAge(age.Elapsed); Schedule(); };
         IsVisibleChanged += (_,_) => Schedule();
-        Closed += (_,_) => { SubscribeToAvailability(false); reading?.Cancel(); probe?.Cancel(); timer.Stop(); clock.Stop(); expiry.Stop(); latencyExpiry.Stop(); process.Dispose(); };
+        Closed += (_,_) => { feedLifetime.Cancel(); SubscribeToAvailability(false); reading?.Cancel(); probe?.Cancel(); timer.Stop(); clock.Stop(); expiry.Stop(); latencyExpiry.Stop(); process.Dispose(); };
         if (Environment.GetCommandLineArgs() is [_, "--verify-startup"])
         {
             // Installer accepts only an explicit first-render acknowledgement.
             ShowInTaskbar = false;
             ContentRendered += (_, _) => Application.Current.Shutdown(42);
         }
+        else if (publisher!=null) ContentRendered+=StartupUpdate;
         Navigate(0);
     }
 

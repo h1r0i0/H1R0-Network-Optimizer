@@ -38,7 +38,7 @@ public partial class MainWindow
                     using var stream=File.OpenRead(path);
                     UpdatePackage.Check(stream,expected,pending.Token);
                 });
-                status.Text="Хэши совпали. Для установки закройте клиент и запустите доверенный Update.ps1 по инструкции в README установщика.";
+                status.Text="Хэши совпали. Издатель не проверен. Не устанавливайте архив без независимого подтверждения источника.";
             }
             catch (OperationCanceledException) { status.Text="Проверка отменена."; }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
@@ -50,6 +50,6 @@ public partial class MainWindow
                 choose.IsEnabled=digest.IsEnabled=true;
             }
         };
-        return SettingsGroup("Обновления",LabelText("SHA-256 всего ZIP"),digest,choose,status);
+        return SettingsGroup("Обновления",ChannelControls(),LabelText("SHA-256 всего ZIP"),digest,choose,status);
     }
 }

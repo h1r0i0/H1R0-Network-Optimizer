@@ -52,6 +52,17 @@ internal sealed class ProfileStore(string root)
         Write(Slot(index), $"{mode}{palette}{interval}");
     }
 
+    internal bool CheckUpdates
+    {
+        get
+        {
+            try { return Read(Path.Combine(root,"check-updates.txt"),1)=="1"; }
+            catch(Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            { return false; }
+        }
+        set=>Write(Path.Combine(root,"check-updates.txt"),value?"1":"0");
+    }
+
     string NotificationFile => Path.Combine(root, "network-alerts.txt");
     internal bool Alerts
     {

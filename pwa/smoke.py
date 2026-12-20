@@ -94,7 +94,7 @@ with sync_playwright() as pw:
     page.get_by_text("Интервал опроса · 3 с",exact=False).wait_for(timeout=2000)
     page.set_viewport_size(dict(width=390,height=844))
     extra=50
-    page.clock.fast_forward(21000)
+    page.clock.fast_forward(20000)
     page.locator("#allDevices").wait_for()
     assert page.locator("summary:visible").count()==3
     assert "онлайн неизвестно" in page.inner_text("#count")

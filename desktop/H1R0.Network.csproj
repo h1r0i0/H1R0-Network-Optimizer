@@ -9,4 +9,8 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+  <ItemGroup Condition="'$(PublisherOrigin)' != '' and '$(PublisherKey)' != ''">
+    <AssemblyMetadata Include="PublisherOrigin" Value="$(PublisherOrigin)" />
+    <AssemblyMetadata Include="PublisherKey" Value="$(PublisherKey)" />
+  </ItemGroup>
 </Project>

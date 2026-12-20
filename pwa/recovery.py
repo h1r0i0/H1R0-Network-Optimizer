@@ -19,6 +19,10 @@ def endpoint(route):
     requests.append(path)
     if path == '/api/read_health' and state.get('bad'):
         body = '{"cpu":5,"ram":12}' + (' ' * 65536 if state['bad']=='size' else '')
+        if state['bad']=='duplicate':
+            body=r'{"cpu":95,"\u0043pu":1,"ram":12}'
+        if state['bad']=='depth':
+            body='{"cpu":10,"ram":12,"extra":[[[[[]]]]]}'
         return route.fulfill(body=body, content_type='text/html' if state['bad']=='mime' else 'application/json',
                              headers={} if state['bad']=='cache' else {'Cache-Control':'no-store'})
     if path == '/api/read_health':
@@ -83,11 +87,12 @@ with sync_playwright() as pw:
         expect(info).to_contain_text(message)
         page.clock.fast_forward(120000)
         assert len(requests) == before + 1
-    for bad in ('size','cache','mime'):
+    for bad in ('size','cache','mime','duplicate','depth'):
         state.update(bad=bad)
         before=len(requests)
         page.click('#retry')
         expect(info).to_contain_text('Проверьте формат')
+        expect(page.locator('#retry')).to_be_visible()
         page.clock.fast_forward(60000)
         assert len(requests)==before+1
     state.update(bad=None,status=503,cpu=20)
@@ -129,6 +134,7 @@ with sync_playwright() as pw:
         state.update(counters=invalid)
         page.clock.fast_forward(1000)
         expect(info).to_contain_text('Проверьте формат')
+        expect(page.locator('#retry')).to_be_visible()
         expect(page.locator('#health')).to_have_text('Нет данных')
         state.update(counters={})
         page.click('#retry')
@@ -138,6 +144,7 @@ with sync_playwright() as pw:
         state.update(devices=[device | invalid])
         page.clock.fast_forward(11000)
         expect(info).to_contain_text('Проверьте формат')
+        expect(page.locator('#retry')).to_be_visible()
         expect(page.locator('#devices')).to_have_text('Нет данных')
         state.update(devices=[device])
         page.click('#retry')

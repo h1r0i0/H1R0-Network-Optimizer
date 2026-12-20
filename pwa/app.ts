@@ -54,8 +54,9 @@ function speeds(data:any){
   const rx=data?.rx_bytes, tx=data?.tx_bytes
   const valid=[rx,tx].every(n=>Number.isSafeInteger(n)&&n>=0)
   const uptime=data?.uptime_s, ifindex=data?.ifindex
-  if(valid && last && time>last.time && time-last.time<=60000 && rx>=last.rx && tx>=last.tx &&
-     ifindex===last.ifindex && (last.uptime===undefined ? uptime===undefined : uptime>=last.uptime)){
+  if(valid && last && time>last.time && time-last.time<=20000 && rx>=last.rx && tx>=last.tx &&
+     ifindex===last.ifindex && (last.uptime===undefined ? uptime===undefined :
+       uptime>=last.uptime && Math.abs(uptime-last.uptime-(time-last.time)/1000)<=2)){
     const scale=.008/(time-last.time)
     const point={time,rx:(rx-last.rx)*scale,tx:(tx-last.tx)*scale}
     historyPoints.push(point)
@@ -170,6 +171,25 @@ function showDevices(devices:any[]){
   updatePreview()
 }
 
+// JSON.parse validates syntax but drops earlier duplicate keys. Inspect the
+// validated tokens before using the response, including escaped property names.
+function parseResponse(body:string){
+  const value=JSON.parse(body)
+  const stack:Set<string>[]=[]
+  for(const [token,quoted,colon] of body.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|[{}\[\]]/g)){
+    if(token==="{"||token==="["){
+      if(stack.length>=5)throw Error()
+      stack.push(new Set())
+    }else if(token==="}"||token==="]")stack.pop()
+    else if(colon){
+      const key=JSON.parse(quoted).toLowerCase()
+      const fields=stack.at(-1)!
+      if(fields.has(key))throw Error()
+      fields.add(key)
+    }
+  }
+  return value
+}
 class TemporaryFailure extends Error {}
 class AccessFailure extends Error {}
 async function read(path:"status"|"devices"|"health"|"wifi",signal:AbortSignal){
@@ -194,7 +214,7 @@ async function read(path:"status"|"devices"|"health"|"wifi",signal:AbortSignal){
       if(count>limit)throw Error()
       body+=decoder.decode(part.value,{stream:true})
     }
-    return JSON.parse(body+decoder.decode())
+    return parseResponse(body+decoder.decode())
   }finally{
     void reader.cancel().catch(()=>{})
     reader.releaseLock()

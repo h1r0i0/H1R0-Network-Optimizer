@@ -10,6 +10,7 @@
     <Compile Include="../../desktop/SessionLog.cs" Link="SessionLog.cs" />
     <Compile Include="../../desktop/ClientChecks.cs" Link="ClientChecks.cs" />
     <Compile Include="../../desktop/UpdatePackage.cs" Link="UpdatePackage.cs" />
+    <Compile Include="../../desktop/PublisherFeed.cs" Link="PublisherFeed.cs" />
     <Compile Include="../../desktop/VaultEnvelope.cs" Link="VaultEnvelope.cs" />
   </ItemGroup>
 </Project>

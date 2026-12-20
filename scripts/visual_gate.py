@@ -41,6 +41,15 @@ def verify(folder):
                     region=rgb.crop((int(w*.21),int(h*.22),int(w*.92),int(h*.80)))
                     check(len(region.getcolors(w*h))>100,'Missing content '+name)
                     result.append([name,w,h,digest])
+    for label in ('synthetic-lan','missing-lan','devices-1','devices-5','devices-20','devices-50',
+                  'expired','access-denied','transition-0','transition-1','transition-2'):
+        with Image.open(folder/f'extra-{label}.png') as extra:
+            check(extra.size==(w,h), 'Inconsistent geometry '+label)
+            check(len(extra.convert('RGB').getcolors(w*h))>100,'Blank state '+label)
+    with Image.open(folder/'extra-synthetic-lan.png') as lan, Image.open(folder/'extra-missing-lan.png') as empty:
+        chart=(int(w*.24),int(h*.456),int(w*.89),int(h*.514))
+        delta=ImageChops.difference(lan.convert('RGB').crop(chart),empty.convert('RGB').crop(chart))
+        check(sum(max(pixel)>12 for pixel in (delta.get_flattened_data() if hasattr(delta,"get_flattened_data") else delta.getdata()))>w,'LAN chart did not change')
     print(json.dumps({'frames':len(result),'unique':len(seen),'decision':'STRUCTURAL_CHECKS_PASSED_REVIEW_REQUIRED'}))
 
 

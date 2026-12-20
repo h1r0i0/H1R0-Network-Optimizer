@@ -6,6 +6,20 @@ on:
 permissions:
   contents: read
 jobs:
+  queue-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Disposable Linux loopback queues
+        run: sudo python3 scripts/queue_lab.py --isolated | tee queue.jsonl
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-queue-data
+          path: queue.jsonl
   router-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -159,6 +173,20 @@ jobs:
           path: update-evidence.txt
           if-no-files-found: warn
 
+      - name: Compile and exercise Windows GUI setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./setup/Build.ps1 -Publish publish -Output H1R0.Network.Setup.exe
+          ./tests/setup.ps1 -Setup H1R0.Network.Setup.exe
+          (Get-FileHash H1R0.Network.Setup.exe).Hash | Set-Content setup.sha256
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: windows-setup-lab
+          path: |
+            H1R0.Network.Setup.exe
+            setup.sha256
   pwa-synthetic:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
