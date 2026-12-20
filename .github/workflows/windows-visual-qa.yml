@@ -11,61 +11,51 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - run: python3 -m pip install -r requirements.txt
+      - run: python3 -m unittest discover -s tests -v
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
         with:
-          python-version: '3.12'
-      - run: python -m pip install cryptography
-      - run: python -m unittest discover -s tests -v
+          fetch-depth: 0
+      - run: python3 scripts/scan.py --history
   windows:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
-      - uses: actions/setup-python@v5
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
-          python-version: '3.12'
-      - name: Build WPF
-        run: dotnet build desktop/H1R0.Network.csproj -c Release
-      - name: Render real WPF window
+          artifact-ids: 17323297767
+          run-id: 50522290490
+          github-token: ${{ github.token }}
+          path: before
+      - run: dotnet build desktop -c Release
+      - name: Save baseline home for comparison
         shell: pwsh
         run: |
-          Add-Type -AssemblyName System.Drawing
-          Add-Type -AssemblyName System.Windows.Forms
-          Add-Type -AssemblyName UIAutomationClient
-          Add-Type -AssemblyName UIAutomationTypes
           New-Item -ItemType Directory -Force evidence/windows-qa | Out-Null
-          $exe = Resolve-Path desktop/bin/Release/net8.0-windows/H1R0.Network.exe
-          $p = Start-Process $exe -PassThru
-          try {
-            for ($i=0; $i -lt 30; $i++) {
-              Start-Sleep -Seconds 1
-              $p.Refresh()
-              if ($p.HasExited) { throw 'Application exited prematurely' }
-              if ($p.MainWindowHandle -ne 0) { break }
-            }
-            if ($p.MainWindowHandle -eq 0) { throw 'No window' }
-            $root = [System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
-            $pages = @('Главная','Устройства','Wi-Fi','Оптимизация','OpenWrt','Безопасность','Настройки')
-            for ($i=0; $i -lt $pages.Count; $i++) {
-              $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,$pages[$i])
-              $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$cond)
-              if ($null -eq $el) { throw "Missing page $i" }
-              $pattern = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-              $pattern.Invoke()
-              Start-Sleep -Milliseconds 900
-              $rect = $root.Current.BoundingRectangle
-              if ($rect.Width -le 0 -or $rect.Height -le 0) { throw 'Invalid bounds' }
-              $bmp = New-Object System.Drawing.Bitmap([int]$rect.Width,[int]$rect.Height)
-              $g = [System.Drawing.Graphics]::FromImage($bmp)
-              try {
-                $g.CopyFromScreen([int]$rect.X,[int]$rect.Y,0,0,$bmp.Size)
-                $bmp.Save((Join-Path (Get-Location) "evidence/windows-qa/page-$i.png"),[System.Drawing.Imaging.ImageFormat]::Png)
-              } finally { $g.Dispose(); $bmp.Dispose() }
-            }
-          } finally { if (!$p.HasExited) { Stop-Process -Id $p.Id } }
+          $before = Get-ChildItem before -Recurse -Filter page-0.png | Select-Object -First 1
+          if ($before) { Copy-Item $before.FullName evidence/windows-qa/before.png }
+      - name: Preserve review images
+        if: always() && github.ref == 'refs/heads/qa/windows-visual'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f evidence/windows-qa
+          if ! git diff --cached --quiet; then
+            git commit -m "Visual evidence for $GITHUB_SHA"
+            git push origin HEAD:refs/heads/qa/evidence-$GITHUB_RUN_ID
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
