@@ -1,0 +1,3 @@
+frame=0 elapsed_ms=2.1 opacity=1.000 QAOverride=true systemAnimation=False contrast=False
+frame=1 elapsed_ms=86.8 opacity=0.776 QAOverride=true systemAnimation=False contrast=False
+frame=2 elapsed_ms=369.0 opacity=1.000 QAOverride=true systemAnimation=False contrast=False
