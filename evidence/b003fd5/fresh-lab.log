@@ -1,0 +1,40 @@
+PASS .NET HTTP 401 distinguished without further reads
+PASS .NET HTTP 403 distinguished without further reads
+PASS .NET cancel while awaiting HTTPS, 0.10 s
+PASS .NET timeout while awaiting HTTPS, 8.03 s
+PASS .NET reader TLS, origin validation, cancellation and authenticated snapshot
+PASS adaptive monitor hysteresis, overload, rate validation, stop during delay
+PASS server challenges anonymous requests before CGI
+PASS TLS authenticated health and neighbour reads, optional interfaces
+PASS site, content, method, query and route restrictions
+webkit 26.5
+PASS PWA via authenticated uhttpd [('read_devices', 200), ('read_health', 200), ('read_status', 503), ('read_wifi', 503)]
+PASS missing auth configuration fails closed
+webkit 26.5
+26.5 CGI health, denial and static cache passed 7
+Offline navigation and no cached health passed
+webkit 26.5
+PASS 32 views + 8 scrolled, layout, details, settings, gaming, HTTP refusal
+webkit 26.5
+PASS 6 color schemes, minimum sampled contrast 5.905 reduced motion
+PASS 200% root text, 16 views without outer overflow
+webkit 26.5
+PASS retry intervals, exhaustion, 401/403, mid-session revocation, cleared telemetry, overload, bounded no-store JSON, backoff, 31 switches, cancellation, timeout, pagehide
+PASS .NET reader TLS, origin validation, cancellation and authenticated snapshot
+PASS adaptive monitor hysteresis, overload, rate validation, stop during delay
+PASS server challenges anonymous requests before CGI
+PASS TLS authenticated health and neighbour reads, optional interfaces
+PASS site, content, method, query and route restrictions
+chromium 156.0.8078.79
+PASS PWA via authenticated uhttpd [('read_devices', 200), ('read_health', 200), ('read_status', 503), ('read_wifi', 503)]
+PASS missing auth configuration fails closed
+chromium 156.0.8078.79
+156.0.8078.79 CGI health, denial and static cache passed 7
+Offline navigation and no cached health passed
+chromium 156.0.8078.79
+PASS 32 views + 8 scrolled, layout, details, settings, gaming, HTTP refusal
+chromium 156.0.8078.79
+PASS 6 color schemes, minimum sampled contrast 5.905 reduced motion
+PASS 200% root text, 16 views without outer overflow
+chromium 156.0.8078.79
+PASS retry intervals, exhaustion, 401/403, mid-session revocation, cleared telemetry, overload, bounded no-store JSON, backoff, 31 switches, cancellation, timeout, pagehide
