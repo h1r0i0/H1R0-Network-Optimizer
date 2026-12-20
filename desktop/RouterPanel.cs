@@ -16,7 +16,7 @@ public partial class MainWindow
     RouterSnapshot? snapshot;
     CancellationTokenSource? reading;
     string endpoint = "";
-    TextBlock? routerStats;
+    TextBlock? routerStats, routerInfo;
 
     void ForgetSnapshot()
     {
@@ -42,6 +42,13 @@ public partial class MainWindow
     {
         UpdateRouterStatus();
         if (routerStats == null) return;
+        if (routerInfo != null)
+        {
+            var info = snapshot?.SystemInfo;
+            string up = info?.Uptime is int seconds ? $"{seconds/86400} д {seconds/3600%24} ч {seconds/60%60} мин" : "—";
+            string free = info?.AvailableKiB is int kib ? $"{kib/1024d:N1} МиБ" : "—";
+            routerInfo.Text = $"Модель · {info?.Model ?? "—"}\nСборка · {info?.Build ?? "—"}\nВремя работы · {up}\nДоступно RAM · {free}";
+        }
         routerStats.Text = snapshot is { } data ?
             $"{endpoint}\n{data.Captured:dd.MM HH:mm:ss}   ·   ARP {data.Devices.Length}\n" +
             $"CPU {data.Cpu:N1}%   ·   RAM {data.Ram:N1}%\n" +
@@ -52,11 +59,12 @@ public partial class MainWindow
 
     void RouterPanel()
     {
+        routerInfo = LabelText("");
         routerStats = LabelText("");
-        routerStats.Unloaded += (sender, _) => { if (sender == routerStats) routerStats = null; };
+        routerInfo.Unloaded += (sender, _) => { if (sender == routerInfo) routerStats = routerInfo = null; };
         RefreshRouterCard();
-        Details.Children.Add(Section("Роутер OpenWrt", 4, routerStats,
-            LabelText("WAN не проверен. Модель и версия прошивки неизвестны.", true), Disclosure("Системные показатели", LabelText("Ревизия, время работы и свободное место не передаются. CPU и RAM доступны после подключения."))));
+        Details.Children.Add(Section("Роутер OpenWrt", 4, routerInfo,
+            LabelText("WAN и аппаратная ревизия не проверены.", true), Disclosure("Системные показатели", routerStats)));
 
         var host = new TextBox { Text = endpoint, Padding = new Thickness(8) };
         var password = new PasswordBox { MaxLength = 128, Padding = new Thickness(8) };
@@ -92,7 +100,7 @@ public partial class MainWindow
             })));
 
         var technical = new StackPanel();
-        technical.Children.Add(LabelText("Ревизия R4A и версия прошивки неизвестны. Доступны запросы HTTPS к API стенда. Доступ к ubus, UCI, SSH и сведения о пакетах, DHCP, DNS, firewall и SQM не проверены.", true));
+        technical.Children.Add(LabelText("Сборка OpenWrt не подтверждает аппаратную ревизию. Доступны запросы HTTPS к API стенда. Доступ к ubus, UCI, SSH и сведения о пакетах, DHCP, DNS, firewall и SQM не проверены.", true));
         var client = LabelText("");
         void ReadProcess()
         {

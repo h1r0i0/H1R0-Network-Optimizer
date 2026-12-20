@@ -146,6 +146,7 @@ async function read(path:"status"|"devices"|"health"|"wifi",signal:AbortSignal){
   return response.json()
 }
 let timer=0,controller:AbortController|undefined
+let routerModel="Роутер"
 let previous=0,retries=0,recovering=false
 let nextDetail=0,interval=10,paused=false
 function stop(){
@@ -160,7 +161,8 @@ function pause(reason:string){
   speeds(null)
   el("dot").dataset.state="error"
   put("count","")
-  put("model","Роутер")
+  routerModel="Роутер"
+  put("model",routerModel)
   put("status","Нет данных")
   put("info",reason)
   put("devices","Нет данных")
@@ -189,7 +191,7 @@ async function poll(){
   const timeout=setTimeout(()=>request.abort(),5000)
   try {
     if(performance.now()>=nextDetail){
-      const {cpu,ram}=await read("health",request.signal)
+      const {cpu,ram,model,build,uptime_s,available_kib}=await read("health",request.signal)
       if(request!==controller)return
       if(![cpu,ram].every(n=>Number.isFinite(n)&&n>=0&&n<=100))throw Error()
       if(cpu>=85||ram>=90)return pause("Перегрузка · опрос остановлен")
@@ -202,7 +204,15 @@ async function poll(){
       const [devices,wifi]=await Promise.all([read("devices",request.signal),read("wifi",request.signal)])
       if(request!==controller)return
       if(!Array.isArray(devices)||devices.length>256)throw Error()
-      put("health","CPU "+cpu+"% · RAM "+ram+"%")
+      routerModel=typeof model==="string" && /^[A-Za-z0-9][A-Za-z0-9 ._()+,-]{0,79}$/.test(model)?model:"Роутер"
+      const facts=["CPU "+cpu+"%","RAM "+ram+"%"]
+      if(Number.isInteger(available_kib)&&available_kib>=0&&available_kib<=2147483647)
+        facts.push("Доступно "+(available_kib/1024).toFixed(1)+" МиБ")
+      if(Number.isInteger(uptime_s)&&uptime_s>=0&&uptime_s<=315576000)
+        facts.push("Работает "+Math.floor(uptime_s/3600)+" ч "+Math.floor(uptime_s/60%60)+" мин")
+      if(typeof build==="string"&&/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(build))
+        facts.push("Сборка "+build)
+      put("health",facts.join(" · "))
       put("wifi",typeof wifi?.enabled==="boolean"?wifi.enabled?"Включён":"Выключен":"Нет данных")
       showDevices(devices)
     }
@@ -211,7 +221,7 @@ async function poll(){
     if(data===undefined){
       retries=0
       el("dot").dataset.state="unknown"
-      put("model","Роутер")
+      put("model",routerModel)
       put("status","Счётчики LAN недоступны")
       put("info","Повтор через 10 с · только чтение")
       speeds(null)
@@ -221,7 +231,7 @@ async function poll(){
     if(![data?.rx_bytes,data?.tx_bytes].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error()
     retries=0
     el("dot").dataset.state=data.connected===true?"ok":data.connected===false?"error":"unknown"
-    put("model",typeof data.model==="string"&&data.model?data.model:"Роутер")
+    put("model",data.simulated===true&&typeof data.model==="string"&&data.model?data.model:routerModel)
     put("status",data.connected===true?"Подключён":data.connected===false?"LAN доступна · WAN недоступна":"Подключение неизвестно")
     put("info",(data?.simulated?"Демо · ":"")+"Интервал опроса · "+interval+" с · только чтение")
     speeds(data)

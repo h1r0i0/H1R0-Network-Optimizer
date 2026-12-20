@@ -14,6 +14,7 @@ class Metrics(unittest.TestCase):
         (self.root / 'net').mkdir()
         # Replace constant file paths in a test-only copy, not runtime overrides.
         script = Path('router/api').read_text().replace('/proc/', './')
+        script = script.replace('/tmp/sysinfo/model','./model').replace('/etc/openwrt_version','./build')
         script = script.replace('head -n 1 ./stat', 'head -n 1 ./first', 1)
         (self.root / 'api').write_text(script)
         (self.root / 'first').write_text('cpu  10 0 0 30 0 0 0 0 0 0\n')
@@ -37,9 +38,20 @@ class Metrics(unittest.TestCase):
         return json.loads(body)
 
     def test_cpu_and_ram(self):
-        self.assertEqual(self.metric('health'), dict(cpu=25, ram=40))
+        self.assertEqual(self.metric('health'), dict(cpu=25, ram=40, available_kib=600))
         (self.root / 'meminfo').write_text('MemTotal: 1000 kB\n')
         self.metric('health', failed=True)
+
+    def test_optional_identity_and_uptime(self):
+        (self.root / 'model').write_text('Lab Router (rev. 2)\n')
+        (self.root / 'build').write_text('r1234-abc\n')
+        (self.root / 'uptime').write_text('90061.95 25.22\n')
+        self.assertEqual(self.metric('health'), dict(cpu=25,ram=40,available_kib=600,
+            model='Lab Router (rev. 2)',build='r1234-abc',uptime_s=90061))
+        for invalid in ['"quoted"', 'a'*81, '$(false)', 'id;uname', 'path/to/file']:
+            for name in ('model','build','uptime'):
+                (self.root / name).write_text(invalid)
+            self.assertEqual(self.metric('health'),dict(cpu=25,ram=40,available_kib=600))
 
     def test_malformed_memory(self):
         (self.root / 'meminfo').write_text('MemTotal: 1000 kB\nMemAvailable: -5 kB\n')

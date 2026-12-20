@@ -86,6 +86,7 @@ def main(root):
         print('PASS server challenges anonymous requests before CGI')
         health = check(200)
         assert all(0 <= health[field] <= 100 for field in ('cpu','ram'))
+        assert all(type(health[field]) is int and health[field] >= 0 for field in ('available_kib','uptime_s'))
         assert isinstance(check(200,'/api/read_devices'),list)
         for action in ('read_wifi','read_status'):
             check((200,503), '/api/'+action)

@@ -1,4 +1,4 @@
-const version = "network-shell-5"
+const version = "network-shell-6"
 const files = ["./","index.html","app.js","style.css","app.webmanifest","192.png","512.png"]
 const urls = files.map(file => new URL(file, self.registration.scope).href)
 self.addEventListener("install", event => event.waitUntil(caches.open(version).then(cache => cache.addAll(urls))))

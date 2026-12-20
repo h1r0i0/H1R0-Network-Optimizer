@@ -15,6 +15,12 @@ foreach (string invalid in new[] {
 }
 foreach (string valid in new[] {"https://10.0.0.1", "https://172.31.0.1:8443/", "https://192.168.0.1/"})
     RouterReader.Endpoint(valid);
+using (var validInfo = System.Text.Json.JsonDocument.Parse("""{"model":"Test (R4A)","build":"r12-abc","uptime_s":90,"available_kib":512}"""))
+    if (RouterInfo.Parse(validInfo.RootElement)!=new RouterInfo("Test (R4A)","r12-abc",90,512))
+        throw new Exception("System information mismatch");
+using (var badInfo = System.Text.Json.JsonDocument.Parse("""{"model":"<bad>","build":"1/x","uptime_s":-1,"available_kib":false}"""))
+    if (RouterInfo.Parse(badInfo.RootElement)!=new RouterInfo(null,null,null,null))
+        throw new Exception("Invalid optional data accepted");
 var uri = RouterReader.Endpoint(args[0]);
 if (uri.Host != "127.0.0.1") throw new Exception("Loopback test only");
 var identity = new NetworkCredential("h1r0-reader", Console.ReadLine());

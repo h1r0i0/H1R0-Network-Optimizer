@@ -14,7 +14,28 @@ namespace H1R0.Network;
 
 internal sealed record Neighbour(string? name, string ip, string mac);
 internal sealed record RouterSnapshot(double Cpu, double Ram, Neighbour[] Devices,
-    bool? Wifi, ulong? Received, ulong? Sent, DateTimeOffset Captured);
+    bool? Wifi, ulong? Received, ulong? Sent, DateTimeOffset Captured, RouterInfo? SystemInfo = null);
+
+internal sealed record RouterInfo(string? Model,string? Build,int? Uptime,int? AvailableKiB)
+{
+    internal static RouterInfo Parse(JsonElement health)
+    {
+        string? Text(string field, int limit, string allowed)
+        {
+            if (!health.TryGetProperty(field,out var prop) || prop.ValueKind!=JsonValueKind.String ||
+                prop.GetString() is not {Length:>0} value || value.Length>limit ||
+                !char.IsAsciiLetterOrDigit(value[0])) return null;
+            foreach (char c in value)
+                if (!char.IsAsciiLetterOrDigit(c) && !allowed.Contains(c)) return null;
+            return value;
+        }
+        int? Number(string field,int max) =>
+            health.TryGetProperty(field,out var prop) && prop.ValueKind==JsonValueKind.Number &&
+            prop.TryGetInt32(out int n) && n>=0 && n<=max ? n : null;
+        return new(Text("model",80," ._()+,-"),Text("build",64,"._+-"),
+            Number("uptime_s",315576000),Number("available_kib",int.MaxValue));
+    }
+}
 
 internal sealed record RouterUpdate(RouterSnapshot Details, double? Download, double? Upload,
     int SpeedSeconds, int DetailSeconds);
@@ -120,7 +141,7 @@ internal static class RouterReader
                 foreach (var device in devices) Validate(device);
                 using var wifi = await Read(client, "/api/read_wifi", true, request);
                 details = new RouterSnapshot(cpu, ram, devices, wifi?.RootElement.GetProperty("enabled").GetBoolean(),
-                    null, null, DateTimeOffset.Now);
+                    null, null, DateTimeOffset.Now, RouterInfo.Parse(health.RootElement));
                 nextDetails = clock.Elapsed.TotalSeconds + cadence.Details;
             }
             using var status = await Read(client, "/api/read_status", true, request);

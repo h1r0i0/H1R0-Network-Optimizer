@@ -143,7 +143,11 @@ public partial class MainWindow
             ShowSnapshot(new RouterSnapshot(5,32,[
                 new Neighbour("QA Laptop","192.0.2.10","02:00:00:00:00:10"),
                 new Neighbour(null,"192.0.2.11","02:00:00:00:00:11")
-            ],null,null,null,DateTimeOffset.UtcNow));
+            ],null,null,null,DateTimeOffset.UtcNow,new RouterInfo("Lab Router","r1234-abc",90061,32768)));
+            Navigate(4);
+            await Task.Delay(280);
+            Check(routerInfo?.Text.Contains("Lab Router")==true && routerInfo.Text.Contains("1 д 1 ч 1 мин"),"Router details");
+            CaptureFrame("extra-synthetic-router");
             Navigate(1);
             await Task.Delay(260);
             Check(Controls<Expander>(Details).Count()==2,"Device rows");

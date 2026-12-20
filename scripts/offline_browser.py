@@ -58,7 +58,8 @@ with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(
     page.reload()
     page.wait_for_function('() => !!navigator.serviceWorker.controller')
     health = page.evaluate("fetch('/api/read_health',{headers:{Accept:'application/json'}}).then(r=>r.json())")
-    assert set(health) == {'cpu', 'ram'}
+    assert set(health) == {'cpu', 'ram', 'available_kib', 'uptime_s'}
+    assert all(type(health[field]) is int and health[field] >= 0 for field in ('available_kib','uptime_s'))
     assert page.evaluate("fetch('/api/wan',{headers:{Accept:'application/json'}}).then(r=>r.status)") == 403
     urls = page.evaluate('''async()=> (await Promise.all((await caches.keys()).map(
       async k=>(await (await caches.open(k)).keys()).map(r=>r.url)))).flat()''')

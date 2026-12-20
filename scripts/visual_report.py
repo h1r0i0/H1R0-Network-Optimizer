@@ -122,7 +122,7 @@ def build(folder, sha):
     (folder / "audit.txt").write_text(
         f"Revision {sha}\n{monitor}\n"
         "42 WPF captures. See geometry.txt, structural.json, restart.txt and checks.txt.\n"
-        "extra-synthetic-device uses isolated documentation addresses. "
+        "extra-synthetic-device and extra-synthetic-router use isolated test data. "
         "extra-overload and extra-unavailable exercise injected UI error states.\n"
         "Compare reference-actual.png and before-after.png. Inspect text clipping, gaps, "
         "keyboard focus and palette contrast on contact sheets before signoff.\n"

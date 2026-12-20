@@ -17,7 +17,7 @@ def endpoint(route):
         return route.abort()
     requests.append(path)
     if path == '/api/read_health':
-        return route.fulfill(status=state['status'], json={'cpu':state['cpu'], 'ram':20})
+        return route.fulfill(status=state['status'], json={'cpu':state['cpu'], 'ram':20,'model':'Lab Router','build':'r1234-abc','uptime_s':3661,'available_kib':32768})
     if path == '/api/read_wifi':
         return route.fulfill(status=503, json={})
     if path == '/api/read_devices':
@@ -55,6 +55,10 @@ with sync_playwright() as pw:
     page.clock.fast_forward(3000)
     expect(info).to_contain_text('Интервал опроса · 1 с')
     expect(page.locator('#status')).to_have_text('Подключение неизвестно')
+    expect(page.locator('#model')).to_have_text('Lab Router')
+    expect(page.locator('#health')).to_contain_text('Работает 1 ч 1 мин')
+    expect(page.locator('#health')).to_contain_text('Сборка r1234-abc')
+    expect(page.locator('#health')).to_contain_text('Доступно 32.0 МиБ')
     page.evaluate("window.dispatchEvent(new Event('pagehide'))")
     before = len(requests)
     page.clock.fast_forward(120000)

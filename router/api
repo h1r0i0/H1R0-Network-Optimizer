@@ -38,7 +38,14 @@ case "${REQUEST_URI:-}" in
     /^MemTotal:/ {if($2!~/^[0-9]+$/ || $3!="kB")bad=1; mem=$2; total++}
     /^MemAvailable:/ {if($2!~/^[0-9]+$/ || $3!="kB")bad=1; free=$2; seen++}
     END {if(n!=2 || dt<=0 || di<0 || di>dt || bad || total!=1 || seen!=1 || mem<=0 || free>mem) exit 1
-        printf "{\"cpu\":%.1f,\"ram\":%.1f}",100*(1-di/dt),100*(1-free/mem)}') || deny '503 Unavailable'
+        printf "{\"cpu\":%.1f,\"ram\":%.1f,\"available_kib\":%.0f",100*(1-di/dt),100*(1-free/mem),free
+        if ((getline line < "/proc/uptime")>0 && line~/^[0-9]+([.][0-9]+)? [0-9]+([.][0-9]+)?$/ && line+0<=315576000)
+            printf ",\"uptime_s\":%.0f",int(line+0)
+        if ((getline model < "/tmp/sysinfo/model")>0 && length(model)<=80 && model~/^[A-Za-z0-9][A-Za-z0-9 ._()+,-]*$/)
+            printf ",\"model\":\"%s\"",model
+        if ((getline build < "/etc/openwrt_version")>0 && length(build)<=64 && build~/^[A-Za-z0-9][A-Za-z0-9._+-]*$/)
+            printf ",\"build\":\"%s\"",build
+        printf "}"}') || deny '503 Unavailable'
     ;;
 /api/read_devices)
     # Neighbour cache only, never infer association or hostnames.
