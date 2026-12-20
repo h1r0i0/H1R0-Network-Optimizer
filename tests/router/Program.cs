@@ -100,3 +100,22 @@ try
 }
 catch (OperationCanceledException) when (active.IsCancellationRequested && samples == 1) { }
 Console.WriteLine("PASS adaptive monitor hysteresis, overload, rate validation, stop during delay");
+var first = snapshot with { BootSeconds=300, InterfaceIndex=7, Received=100, Sent=100 };
+var second = first with { BootSeconds=301, Received=200, Sent=300 };
+if (!PollPolicy.Continuous(first,second,1)) throw new Exception("Missing LAN delta");
+foreach (var changed in new[] { second with { InterfaceIndex=8 }, second with { BootSeconds=1 },
+    second with { Received=0 }, second with { Sent=null }, second with { BootSeconds=null } })
+    if (PollPolicy.Continuous(first,changed,1)) throw new Exception("Mixed LAN series");
+foreach (string json in new[]{
+    """{"scope":"lan","rx_bytes":1,"tx_bytes":2,"ifindex":0}""",
+    """{"scope":"lan","rx_bytes":1,"tx_bytes":2,"connected":0}""",
+    """{"scope":"lan","rx_bytes":9007199254740992,"tx_bytes":2}""",
+    """{"scope":"lan","scope":"lan","rx_bytes":1,"tx_bytes":2}""" })
+{
+    try {
+        using var sample=RouterReader.Parse(System.Text.Encoding.UTF8.GetBytes(json));
+        RouterReader.Counters(snapshot,sample.RootElement);
+        throw new Exception("Invalid counters accepted");
+    } catch (System.IO.InvalidDataException) {}
+}
+Console.WriteLine("PASS LAN reset, reboot, ifindex, counter bounds, duplicate keys");

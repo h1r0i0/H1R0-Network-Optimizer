@@ -8,6 +8,9 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Interop;
+using System.Windows.Input;
+using System.Windows.Automation;
+using System.Windows.Controls.Primitives;
 
 namespace H1R0.Network;
 
@@ -25,6 +28,85 @@ public partial class MainWindow
         {
             if (child is T control) yield return control;
             foreach (var nested in Controls<T>(child)) yield return nested;
+        }
+    }
+
+    Expander[] DeviceRows() => Controls<Expander>(Details)
+        .Where(e=>AutomationProperties.GetAutomationId(e).StartsWith("DeviceRow",StringComparison.Ordinal)).ToArray();
+
+    async Task VerifyDeviceLists(RouterSnapshot fixture)
+    {
+        foreach (var size in new[]{1,5,20,50})
+        {
+            var devices=Enumerable.Range(1,size).Select(i=>new Neighbour(
+                i==1 ? new string('W',64) : $"QA {i}", $"192.0.2.{i}", $"02:00:00:00:00:{i:X2}")).ToArray();
+            ShowSnapshot(fixture with { Devices=devices, Captured=DateTimeOffset.UtcNow });
+            Navigate(1);
+            await Task.Delay(240);
+            UpdateLayout();
+            var rows=DeviceRows();
+            Check(rows.Length==size && Scroll.ScrollableWidth==0,"Device list geometry");
+            CaptureFrame($"extra-devices-{size}");
+            var row=rows[^1];
+            var header=(ToggleButton)row.Template.FindName("HeaderSite",row);
+            Check(header.Focus() && header.IsKeyboardFocused,"Device header focus");
+            void Press(Key key)
+            {
+                var args=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(header),
+                    Environment.TickCount,key) { RoutedEvent=Keyboard.PreviewKeyDownEvent };
+                header.RaiseEvent(args);
+                Check(args.Handled,"Device key ignored");
+            }
+            Press(Key.Enter);
+            await Task.Delay(160);
+            Check(row.IsExpanded && Controls<TextBlock>(row).Any(t=>t.Text.Contains(devices[^1].mac)),
+                "Keyboard device details");
+            CaptureFrame($"extra-devices-{size}-last");
+            Press(Key.Escape);
+            Check(!row.IsExpanded && header.IsKeyboardFocused,"Device close lost focus");
+            Press(Key.Right);
+            Check(row.IsExpanded,"Device right arrow");
+            Press(Key.Left);
+            Check(!row.IsExpanded,"Device left arrow");
+        }
+        ForgetSnapshot();
+    }
+
+    void VerifyTrafficGraph()
+    {
+        Reset();
+        var sample=new RouterSnapshot(5,32,[],null,100,200,DateTimeOffset.UtcNow);
+        var now=(double)System.Diagnostics.Stopwatch.GetTimestamp()/System.Diagnostics.Stopwatch.Frequency;
+        for (int i=1;i<=29;i++)
+            history.Add((now-60+i*2,4+i%5,1+i%3));
+        PlotLan(new RouterUpdate(sample,6,2,1,10));
+        UpdateLayout();
+        Check(Source.Text.Contains("LAN") && Scale.Text.Contains("Мбит/с") &&
+              values[0].Text.Contains("Мбит/с") && values[1].Text.Contains("Мбит/с") &&
+              EmptyGraph.Visibility==Visibility.Collapsed && Rx.Data!=null && Tx.Data!=null &&
+              Tx.StrokeDashArray.Count>0 && Rx.StrokeDashArray is null or { Count:0 },"LAN graph");
+        Source.Text="Тест · " + Source.Text;
+        CaptureFrame("extra-synthetic-lan");
+        PlotLan(new RouterUpdate(sample with { Received=null, Sent=null },null,null,1,10));
+        Check(EmptyGraph.Visibility==Visibility.Visible && Rx.Data==null && Tx.Data==null &&
+              values[0].Text=="—" && values[1].Text=="—","Missing LAN counters");
+        CaptureFrame("extra-missing-lan");
+        Reset();
+    }
+
+    async Task CaptureTransition()
+    {
+        // Sample WPF render output and actual elapsed times, independent of display refresh.
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        Navigate(1);
+        for(int frame=0; frame<3; frame++)
+        {
+            if (frame>0) await Task.Delay(frame==1?50:180);
+            var elapsed=watch.Elapsed.TotalMilliseconds;
+            var opacity=Rail.Children[1].Opacity;
+            CaptureFrame($"extra-transition-{frame}");
+            File.AppendAllText(Output+"/transition.txt",
+                FormattableString.Invariant($"frame={frame} elapsed_ms={elapsed:F1} opacity={opacity:F3} animation={SystemParameters.ClientAreaAnimation} contrast={SystemParameters.HighContrast}\n"));
         }
     }
 
@@ -105,6 +187,8 @@ public partial class MainWindow
                 Check(page==i+1,"Tile");
                 Navigate(0);
             }
+            await CaptureTransition();
+            Navigate(0);
             double w=ActualWidth,h=ActualHeight;
             for(int i=0;i<100;i++)
             {
@@ -117,6 +201,7 @@ public partial class MainWindow
             await Task.Delay(280);
             await Task.Delay(4200);
             CaptureFrame("extra-sampling");
+            VerifyTrafficGraph();
             SetLatency(42,0);
             Check(latencyExpiry.IsEnabled && StateTitle.Text=="Повышенная задержка","Latency state");
             SetLatency(null,0);
@@ -136,6 +221,10 @@ public partial class MainWindow
             Check(page==6,"Settings shortcut");
             Check(Quick.Focus() && Quick.IsKeyboardFocused,"Quick switch focus");
             CaptureFrame("extra-focus");
+            var groups=Controls<Expander>(Details).ToArray();
+            Check(groups.Length==6 && groups.All(g=>!g.IsExpanded),"Compact settings");
+            foreach(var group in groups) group.IsExpanded=true;
+            UpdateLayout();
             Scroll.ScrollToEnd();
             await Task.Delay(250);
             CaptureFrame("extra-settings-end");
@@ -162,15 +251,15 @@ public partial class MainWindow
             CaptureFrame("extra-synthetic-router");
             Navigate(1);
             await Task.Delay(260);
-            Check(Controls<Expander>(Details).Count()==2,"Device rows");
+            Check(DeviceRows().Length==2,"Device rows");
             var named = Controls<CheckBox>(Details).Single();
             named.IsChecked=true;
-            Check(Controls<Expander>(Details).Count()==1,"Named filter");
+            Check(DeviceRows().Length==1,"Named filter");
             var search = Controls<TextBox>(Details).Single();
             search.Text="192.0.2.11";
-            Check(!Controls<Expander>(Details).Any(),"Combined filter");
+            Check(DeviceRows().Length==0,"Combined filter");
             named.IsChecked=false;
-            var row=Controls<Expander>(Details).Single();
+            var row=DeviceRows().Single();
             row.IsExpanded=true;
             await Task.Delay(240);
             Check(Controls<TextBlock>(row).Any(t=>t.Text.Contains("02:00:00:00:00:11")),"Selected device");
@@ -181,7 +270,7 @@ public partial class MainWindow
             CheckAge(SnapshotLifetime);
             await Task.Delay(240);
             Check(snapshot==null && arpSamples.Count==0 && !expiry.IsEnabled &&
-                !Controls<Expander>(Details).Any() && StateTitle.Text=="Снимок устарел","Stale device rows");
+                DeviceRows().Length==0 && StateTitle.Text=="Снимок устарел","Stale device rows");
             Navigate(0);
             await Task.Delay(260);
             CaptureFrame("extra-expired");
@@ -191,9 +280,10 @@ public partial class MainWindow
             Check(routerInfo!=null && !routerInfo.Text.Contains("Lab Router") && arpSamples.Count==0,"Leaked snapshot");
             Navigate(1);
             await Task.Delay(260);
-            Check(Connection.Text=="Нет доступа" && !Controls<Expander>(Details).Any(),"Access denied");
+            Check(Connection.Text=="Нет доступа" && DeviceRows().Length==0,"Access denied");
             CaptureFrame("extra-access-denied");
             ForgetSnapshot();
+            await VerifyDeviceLists(fresh);
             var saved = (mode,palette,interval);
             bool inspected = false;
             inspectDialog = (dialog,cancel) => {
@@ -223,7 +313,7 @@ public partial class MainWindow
                 await Task.Delay(250);
                 Check(timer.IsEnabled && clock.IsEnabled && reading==null,"Resume created a router session");
             }
-            File.WriteAllText(Output+"/checks.txt","42 rendered WPF frames; 100 manual toggles, persisted indices, palette, 6 tiles, 7 actual sections, navigation cancellation and minimize/resume. Human review required.");
+            File.WriteAllText(Output+"/checks.txt","42 matrix frames, 100 simulated toggles, 6 tiles, 7 sections, synthetic LAN graph, device keyboard events for 1/5/20/50 rows, navigation cancellation and minimize/resume. Human review required.");
             Application.Current.Shutdown(0);
         }
         catch(Exception ex)

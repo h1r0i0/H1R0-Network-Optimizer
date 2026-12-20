@@ -25,6 +25,21 @@ public partial class MainWindow
         Scale.Text = "";
     }
 
+    void PlotLan(RouterUpdate update)
+    {
+        double now = (double)Stopwatch.GetTimestamp()/Stopwatch.Frequency;
+        if (update.Download is double down && update.Upload is double up)
+        {
+            values[0].Text=$"{down:N2} Мбит/с";
+            values[1].Text=$"{up:N2} Мбит/с";
+            history.RemoveAll(x=>now-x.Time>60);
+            history.Add((now,down,up));
+            Draw(now);
+        }
+        else Reset();
+        Source.Text=update.Details.Received==null ? "Счётчики LAN недоступны" : "LAN роутера · 60 секунд";
+    }
+
     void Sample()
     {
         try {

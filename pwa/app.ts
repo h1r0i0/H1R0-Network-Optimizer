@@ -36,6 +36,7 @@ document.querySelectorAll("nav button").forEach((button,i)=>{
     document.querySelector("[aria-current]")?.removeAttribute("aria-current")
     button.setAttribute("aria-current","page")
     document.querySelectorAll<HTMLElement>("[data-tabs]").forEach(s=>s.hidden=!s.dataset.tabs!.includes(String(i)))
+    updatePreview()
     document.querySelector("main")!.scrollTop=0
   })
 })
@@ -47,12 +48,14 @@ el("settings").onclick=()=>{
 put("address","OpenWrt · "+location.hostname)
 
 type Sample = {time:number,rx:number,tx:number}
-let last:Sample|undefined
+let last:(Sample & {uptime?:number,ifindex?:number})|undefined
 function speeds(data:any){
   const time=performance.now()
   const rx=data?.rx_bytes, tx=data?.tx_bytes
   const valid=[rx,tx].every(n=>Number.isSafeInteger(n)&&n>=0)
-  if(valid && last && time>last.time && rx>=last.rx && tx>=last.tx){
+  const uptime=data?.uptime_s, ifindex=data?.ifindex
+  if(valid && last && time>last.time && time-last.time<=60000 && rx>=last.rx && tx>=last.tx &&
+     ifindex===last.ifindex && (last.uptime===undefined ? uptime===undefined : uptime>=last.uptime)){
     const scale=.008/(time-last.time)
     const point={time,rx:(rx-last.rx)*scale,tx:(tx-last.tx)*scale}
     historyPoints.push(point)
@@ -62,7 +65,7 @@ function speeds(data:any){
     put("rx","—")
     put("tx","—")
   }
-  last=valid?{time,rx,tx}:undefined
+  last=valid?{time,rx,tx,uptime,ifindex}:undefined
   historyPoints=historyPoints.filter(p=>time-p.time<=60000)
   drawChart()
   const scope=data?.scope==="lan"?"LAN · ":""
@@ -96,6 +99,36 @@ function drawChart(){
       ctx.fill()
       ctx.globalAlpha=1
     }
+  }
+}
+
+const allDevices=el("allDevices")
+function updatePreview(){
+  const count=el("devices").childElementCount
+  const preview=nav.firstElementChild!.hasAttribute("aria-current") && count>4
+  allDevices.hidden=!preview
+  allDevices.textContent="Все устройства ("+count+")"
+  allDevices.closest("section")!.classList.toggle("preview",preview)
+}
+allDevices.onclick=()=>{
+  nav.querySelector<HTMLButtonElement>("button:nth-child(2)")!.click()
+  el("devices").querySelector("summary")?.focus()
+}
+
+function validName(value:unknown):value is string {
+  return typeof value==="string" && value.length<=80 && !/[\p{Cc}\p{Bidi_Control}]/u.test(value)
+}
+function validateDevices(devices:any){
+  if(!Array.isArray(devices)||devices.length>256)throw Error()
+  const seen=new Set<string>()
+  for(const d of devices){
+    if(typeof d?.ip!=="string"||!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(d.ip)||
+       d.ip.split(".").some((v:string)=>Number(v)>255||String(Number(v))!==v)||
+       typeof d.mac!=="string"||!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(d.mac)||
+       d.name!=null&&!validName(d.name)||d.online!=null&&typeof d.online!=="boolean")throw Error()
+    const id=d.ip+"-"+d.mac.toLowerCase()
+    if(seen.has(id))throw Error()
+    seen.add(id)
   }
 }
 
@@ -134,6 +167,7 @@ function showDevices(devices:any[]){
     list.append(li)
     if(focused===details.id)summary.focus({preventScroll:true})
   }
+  updatePreview()
 }
 
 class TemporaryFailure extends Error {}
@@ -190,6 +224,7 @@ function stop(){
   last=undefined
 }
 function clearTelemetry(reason:string){
+  nextDetail=0
   speeds(null)
   el("dot").dataset.state="unknown"
   put("count","")
@@ -198,12 +233,12 @@ function clearTelemetry(reason:string){
   put("status","Нет данных")
   put("info",reason)
   put("devices","Нет данных")
+  updatePreview()
   put("wifi","Нет данных")
   put("health","Нет данных")
 }
 function pause(reason:string){
   stop()
-  nextDetail=0
   paused=true
   recovering=false
   clearTelemetry(reason)
@@ -229,6 +264,7 @@ async function poll(){
   const request=controller=new AbortController()
   const timeout=setTimeout(()=>request.abort(),5000)
   try {
+    let commitDetails:(()=>void)|undefined
     if(performance.now()>=nextDetail){
       const {cpu,ram,model,build,uptime_s,available_kib}=await read("health",request.signal)
       if(request!==controller)return
@@ -238,9 +274,12 @@ async function poll(){
       const economy=cpu>=40||(previous>=1&&cpu>=35)
       previous=minimal?2:economy?1:0
       detailAt=performance.now()
-      const [devices,wifi]=await Promise.all([read("devices",request.signal),read("wifi",request.signal)])
+      const devices=await read("devices",request.signal)
       if(request!==controller)return
-      if(!Array.isArray(devices)||devices.length>256)throw Error()
+      const wifi=await read("wifi",request.signal)
+      if(request!==controller)return
+      validateDevices(devices)
+      if(wifi!==undefined&&typeof wifi?.enabled!=="boolean")throw Error()
       routerModel=typeof model==="string" && /^[A-Za-z0-9][A-Za-z0-9 ._()+,-]{0,79}$/.test(model)?model:"Роутер"
       const facts=["CPU "+cpu+"%","RAM "+ram+"%"]
       if(Number.isInteger(available_kib)&&available_kib>=0&&available_kib<=2147483647)
@@ -249,15 +288,26 @@ async function poll(){
         facts.push("Работает "+Math.floor(uptime_s/3600)+" ч "+Math.floor(uptime_s/60%60)+" мин")
       if(typeof build==="string"&&/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(build))
         facts.push("Сборка "+build)
-      put("health",facts.join(" · "))
-      put("wifi",typeof wifi?.enabled==="boolean"?wifi.enabled?"Включён":"Выключен":"Нет данных")
-      showDevices(devices)
+      commitDetails=()=>{
+        put("health",facts.join(" · "))
+        put("wifi",wifi===undefined?"Нет данных":wifi.enabled?"Включён":"Выключен")
+        showDevices(devices)
+      }
     }
     const data=await read("status",request.signal)
     if(request!==controller)return
     const [fast,slow]=previous===2?[10,60]:gaming.checked||previous===1?[3,20]:[1,10]
     interval=fast
     nextDetail=detailAt+slow*1000
+    if(data!==undefined){
+      if(data?.scope!=="lan"||data.connected!=null&&typeof data.connected!=="boolean"||
+         data.simulated!=null&&typeof data.simulated!=="boolean")throw Error()
+      if(![data.rx_bytes,data.tx_bytes].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error()
+      const {ifindex,uptime_s}=data
+      if(ifindex!==undefined&&(!Number.isInteger(ifindex)||ifindex<1||ifindex>2147483647))throw Error()
+      if(uptime_s!==undefined&&(!Number.isInteger(uptime_s)||uptime_s<0||uptime_s>315576000))throw Error()
+    }
+    commitDetails?.()
     if(data===undefined){
       retries=0
       el("dot").dataset.state="unknown"
@@ -268,11 +318,9 @@ async function poll(){
       arm(10000)
       return
     }
-    if(data?.scope!=="lan")throw Error()
-    if(![data?.rx_bytes,data?.tx_bytes].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error()
     retries=0
     el("dot").dataset.state=data.connected===true?"ok":data.connected===false?"error":"unknown"
-    put("model",data.simulated===true&&typeof data.model==="string"&&data.model?data.model:routerModel)
+    put("model",data.simulated===true&&validName(data.model)&&data.model?data.model:routerModel)
     put("status",data.connected===true?"Подключён":data.connected===false?"LAN доступна · WAN недоступна":"Подключение неизвестно")
     put("info",(data?.simulated?"Демо · ":"")+"Интервал опроса · "+interval+" с · только чтение")
     speeds(data)
@@ -323,6 +371,13 @@ const nav=document.querySelector("nav")!
 function sizeNavigation(){
   nav.classList.toggle("large",nav.clientWidth<parseFloat(getComputedStyle(root).fontSize)*19)
 }
-new ResizeObserver(sizeNavigation).observe(el("quick"))
+// A software keyboard can shrink only the visual viewport. Keep pinch zoom native.
+function sizeViewport(){
+  const view=window.visualViewport
+  document.body.style.maxHeight=view?.scale===1 ? view.height+"px" : ""
+}
+window.visualViewport?.addEventListener("resize",sizeViewport)
+sizeViewport()
+new ResizeObserver(sizeNavigation).observe(nav)
 window.addEventListener("resize",sizeNavigation)
 sizeNavigation()

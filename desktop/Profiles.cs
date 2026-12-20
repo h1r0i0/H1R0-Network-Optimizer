@@ -52,19 +52,20 @@ public partial class MainWindow
 
     void DismissNotice(object sender, RoutedEventArgs args) => NoticePanel.Visibility = Visibility.Collapsed;
 
-    void ProfilePanel()
+    void ProfilePanel(StackPanel groups)
     {
-        Details.Children.Add(new TextBlock {
-            Text = "Локальные профили · тема, палитра и интервал измерений. Настройки роутера не меняются.",
-            Margin = new Thickness(4,16,4,8)
+        var profile = new StackPanel();
+        profile.Children.Add(new TextBlock {
+            Text = "Профиль хранит тему, палитру и интервал измерений на ПК.",
+            Margin = new Thickness(4,0,4,8)
         });
         var slot = new ComboBox { ItemsSource = new[] { "Профиль 1","Профиль 2","Профиль 3" },
             SelectedIndex = 0, Padding = new Thickness(8) };
         AutomationProperties.SetName(slot, "Профиль настроек клиента");
-        Details.Children.Add(slot);
+        profile.Children.Add(slot);
         var status = new TextBlock { Margin = new Thickness(4,6,4,6) };
         slot.SelectionChanged += (_,_) => status.Text = "";
-        Details.Children.Add(ActionButton("Сохранить текущие настройки в профиль", () => {
+        profile.Children.Add(ActionButton("Сохранить текущие настройки в профиль", () => {
             if (slot.SelectedIndex < 0) return;
             if (!WaveDialog("Профили", "Записать текущие настройки в выбранный профиль? Прежние значения будут заменены.",
                 "Записать")) return;
@@ -77,7 +78,7 @@ public partial class MainWindow
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             { status.Text = "Не удалось записать профиль."; }
         }));
-        Details.Children.Add(ActionButton("Применить профиль", () => {
+        profile.Children.Add(ActionButton("Применить профиль", () => {
             if (slot.SelectedIndex < 0) return;
             try
             {
@@ -89,7 +90,10 @@ public partial class MainWindow
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
             { status.Text = "Профиль отсутствует или повреждён."; }
         }));
-        Details.Children.Add(status);
+        profile.Children.Add(status);
+        groups.Children.Add(SettingsGroup("Профили",profile));
+        var notice = LabelText("",true);
+        AutomationProperties.SetLiveSetting(notice,AutomationLiveSetting.Polite);
         var option = new CheckBox {
             Content = LabelText("Уведомлять о доступности сети Windows в окне приложения"),
             IsChecked = alerts, Margin = new Thickness(4,12,4,6)
@@ -97,16 +101,17 @@ public partial class MainWindow
         AutomationProperties.SetName(option,"Уведомления о доступности сети Windows");
         option.SetResourceReference(Control.ForegroundProperty, "Ink");
         option.Click += (_,_) => {
+            notice.Text = "";
             bool requested = option.IsChecked == true;
             SubscribeToAvailability(requested);
             alerts = requested && monitoringAvailability;
             option.IsChecked = alerts;
             if (!alerts) NoticePanel.Visibility = Visibility.Collapsed;
-            if (alerts != requested) status.Text = "Уведомления Windows недоступны.";
+            if (alerts != requested) notice.Text = "Уведомления Windows недоступны.";
             try { profiles.Alerts = alerts; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            { status.Text = "Выбор уведомлений действует только в этом сеансе."; }
+            { notice.Text = "Выбор уведомлений действует только в этом сеансе."; }
         };
-        Details.Children.Add(option);
+        groups.Children.Add(SettingsGroup("Уведомления",option,notice));
     }
 }

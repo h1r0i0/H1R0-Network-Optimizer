@@ -8,8 +8,8 @@
  </Window.Resources>
  <Viewbox Stretch="Uniform">
   <Grid Width="450" Height="836" x:Name="Stage">
-   <Border Margin="11" Background="{DynamicResource Base}" CornerRadius="23" BorderBrush="{DynamicResource Line}" BorderThickness="1">
-    <Border.Effect><DropShadowEffect BlurRadius="17" ShadowDepth="3" Opacity=".26"/></Border.Effect>
+   <Border Margin="11" Background="{DynamicResource Base}" CornerRadius="23" BorderBrush="{DynamicResource Line}" BorderThickness=".6" UseLayoutRounding="False">
+    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity=".16"/></Border.Effect>
    </Border>
    <Grid Margin="27,22,27,24">
     <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition Height="42"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -21,7 +21,7 @@
       <Border Width="44" Height="44" VerticalAlignment="Center" CornerRadius="13" Background="{DynamicResource Accent}" x:Name="Logo"/>
       <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
        <TextBlock Text="H1R0 Network" FontSize="19" FontWeight="SemiBold"/>
-       <TextBlock Text="OpenWrt Control Center" Foreground="{DynamicResource Muted}" FontSize="12"/>
+       <TextBlock Text="OpenWrt Control Center" Foreground="{DynamicResource Muted}" FontSize="14"/>
       </StackPanel>
      </DockPanel>
     </DockPanel>
@@ -30,9 +30,9 @@
       <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource ChromeKey}" AutomationProperties.Name="Открыть настройки" ToolTip="Настройки"/>
       <Border Padding="9,3" CornerRadius="10" VerticalAlignment="Center" Background="{DynamicResource Tint}">
        <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" x:Name="Lamp" Fill="{DynamicResource Muted}" Margin="0,1,6,0"/>
-        <TextBlock x:Name="Connection" Text="Нет данных" FontWeight="SemiBold" FontSize="12"/></StackPanel>
+        <TextBlock x:Name="Connection" Text="Нет данных" FontWeight="SemiBold" FontSize="14"/></StackPanel>
       </Border>
-      <TextBlock Text="OpenWrt  ·  Только чтение" Foreground="{DynamicResource Muted}" FontSize="12" Margin="9,0,0,0" VerticalAlignment="Center"/>
+      <TextBlock Text="OpenWrt  ·  Только чтение" Foreground="{DynamicResource Muted}" FontSize="14" Margin="9,0,0,0" VerticalAlignment="Center"/>
      </DockPanel>
     </Border>
     <DockPanel Grid.Row="2" Margin="0,14,0,0">
@@ -46,7 +46,7 @@
       <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
        <StackPanel>
         <StackPanel x:Name="Home">
-         <Border x:Name="NetworkCard" Style="{StaticResource Card}" Padding="17,15" Margin="0">
+         <Border x:Name="NetworkCard" Style="{StaticResource Card}" Padding="16,12" Margin="0">
           <StackPanel>
            <DockPanel>
             <Border Width="60" Height="60" CornerRadius="30" Background="{DynamicResource Tint}" BorderThickness="2" BorderBrush="{DynamicResource Accent}" Margin="0,0,13,0">
@@ -54,26 +54,30 @@
             </Border>
             <StackPanel VerticalAlignment="Center">
              <TextBlock x:Name="StateTitle" FontSize="19" FontWeight="SemiBold"/>
-             <TextBlock x:Name="Health" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" FontSize="12" AutomationProperties.LiveSetting="Polite"/>
+             <TextBlock x:Name="Health" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" FontSize="14" AutomationProperties.LiveSetting="Polite"/>
             </StackPanel>
            </DockPanel>
-           <UniformGrid x:Name="Metrics" Columns="2" Rows="2" Margin="0,13,0,7"/>
+           <UniformGrid x:Name="Metrics" Columns="2" Rows="2" Margin="0,11,0,3"/>
            <Grid Height="64" ClipToBounds="True">
-            <UniformGrid Rows="4"><Border Style="{StaticResource Rule}"/><Border Style="{StaticResource Rule}"/><Border Style="{StaticResource Rule}"/><Border Style="{StaticResource Rule}"/></UniformGrid>
+            <UniformGrid Rows="4" Opacity=".64"><Border Style="{StaticResource Rule}"/><Border Style="{StaticResource Rule}"/><Border Style="{StaticResource Rule}"/><Border Style="{StaticResource Rule}"/></UniformGrid>
             <Canvas x:Name="Chart" Height="64" ClipToBounds="True">
              <Path x:Name="Area" Fill="{DynamicResource Accent}" Opacity=".13"/>
-             <Path x:Name="Tx" Stroke="{DynamicResource Good}" StrokeThickness="1.6" StrokeDashArray="3 2"/>
-             <Path x:Name="Rx" Stroke="{DynamicResource Accent}" StrokeThickness="2" StrokeLineJoin="Round"/>
+             <Path x:Name="Tx" Stroke="{DynamicResource Good}" StrokeThickness="2" StrokeDashArray="3 2" StrokeLineJoin="Round"/>
+             <Path x:Name="Rx" Stroke="{DynamicResource Accent}" StrokeThickness="2.3" StrokeLineJoin="Round"/>
             </Canvas>
-            <TextBlock x:Name="EmptyGraph" Text="Ожидание данных" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+            <TextBlock x:Name="EmptyGraph" Text="Ожидание данных" Background="{DynamicResource Surface}" Padding="8,2" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
            </Grid>
-           <DockPanel Margin="0,7,0,0">
-            <TextBlock x:Name="Scale" DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource Muted}"/>
-            <TextBlock x:Name="Source" Text="Трафик ПК · 60 секунд" FontSize="11" Foreground="{DynamicResource Muted}"/>
-           </DockPanel>
+           <StackPanel Margin="0,5,0,0" HorizontalAlignment="Center">
+            <TextBlock x:Name="Source" Text="Трафик ПК · 60 секунд" TextAlignment="Center" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Scale" TextAlignment="Center" Foreground="{DynamicResource Muted}">
+             <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+              <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+             </Style></TextBlock.Style>
+            </TextBlock>
+           </StackPanel>
           </StackPanel>
          </Border>
-         <TextBlock Margin="1,14,0,7" Text="Инструменты" FontWeight="SemiBold" FontSize="17"/>
+         <TextBlock Margin="1,11,0,6" Text="Инструменты" FontWeight="SemiBold" FontSize="17"/>
          <UniformGrid x:Name="Tools" Rows="3" Columns="2" Margin="-3,0,-3,0"/>
         </StackPanel>
         <StackPanel x:Name="Details"/>

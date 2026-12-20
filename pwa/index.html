@@ -31,9 +31,9 @@
 <canvas hidden id="chartCanvas" role="img" aria-label="Загрузка и отдача за минуту"></canvas>
 <small id="chart">Ожидание замеров</small>
 </div></section>
-<section class="list" data-tabs="01"><div class="row"><h2>Устройства</h2><small id="count"></small></div><ul id="devices"></ul></section>
+<section class="list" data-tabs="01"><div class="row"><h2>Устройства</h2><small id="count"></small></div><ul id="devices"></ul><button id="allDevices" hidden>Все устройства</button></section>
 <section data-tabs="1" hidden><h2>Wi-Fi</h2><p id="wifi">Нет данных</p></section>
-<section data-tabs="02"><label class="game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h8q4 0 5 6l1 5q0 4-4 1l-2-2H8l-2 2q-4 3-4-1l1-5q1-6 5-6ZM6 11h4m-2-2v4m7-1h.1M18 10h.1"/></svg><span>Игровой режим<small>Реже обновлять данные только на этом устройстве</small></span><input aria-label="Игровой режим" type="checkbox" role="switch" id="gaming"></label>
+<section class="gaming" data-tabs="02"><label class="game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h8q4 0 5 6l1 5q0 4-4 1l-2-2H8l-2 2q-4 3-4-1l1-5q1-6 5-6ZM6 11h4m-2-2v4m7-1h.1M18 10h.1"/></svg><span>Игровой режим<small>Реже опрашивать с телефона</small></span><input aria-label="Игровой режим" type="checkbox" role="switch" id="gaming"></label>
 </section>
 <section data-tabs="2" hidden><h2>Лимиты устройств</h2><p>Ограничения загрузки и отдачи заблокированы до проверки отката.</p></section>
 <section data-tabs="2" hidden><h2>Доступ к Wi-Fi</h2><p>Отключение клиента прерывает сеанс. Постоянная блокировка запрещает повторный вход. Обе операции и изменение настроек Wi-Fi недоступны в режиме чтения.</p></section>

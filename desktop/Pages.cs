@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 
 namespace H1R0.Network;
 
@@ -37,11 +39,33 @@ public partial class MainWindow
         var panel = new Expander {
             Header = LabelText(title), Content = content,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(0, 5, 0, 3)
+            Focusable = false, Margin = new Thickness(0, 1, 0, 1)
         };
         panel.SetResourceReference(Control.ForegroundProperty, "Ink");
         AutomationProperties.SetName(panel, title);
+        panel.PreviewKeyDown += (_,args) => {
+            if (Keyboard.Modifiers != ModifierKeys.None ||
+                args.OriginalSource is not ToggleButton { Name: "HeaderSite" } header ||
+                header.TemplatedParent != panel) return;
+            switch (args.Key)
+            {
+                case Key.Enter: panel.IsExpanded = !panel.IsExpanded; break;
+                case Key.Right: panel.IsExpanded = true; break;
+                case Key.Left: case Key.Escape: panel.IsExpanded = false; break;
+                default: return; // Native Space toggle and Tab navigation.
+            }
+            args.Handled = true;
+        };
         return panel;
+    }
+
+    Expander SettingsGroup(string title, params UIElement[] controls)
+    {
+        var body = new StackPanel { Margin = new Thickness(6,0,6,8) };
+        foreach (var control in controls) body.Children.Add(control);
+        var group = Disclosure(title,body);
+        ((TextBlock)group.Header).FontWeight=FontWeights.SemiBold;
+        return group;
     }
 
     void RequestSnapshot(string title, int icon)
@@ -64,14 +88,14 @@ public partial class MainWindow
             numbers.Children.Add(group);
         }
         Details.Children.Add(Section("Устройства",1,numbers,
-            LabelText("Таблица ARP показывает соседей в сети, но не подтверждает их доступность.",true)));
+            Disclosure("Как определяется статус", LabelText("Таблица ARP показывает соседей в сети. По ней нельзя узнать, кто сейчас онлайн.",true))));
         if(data is null)
         {
             var placeholder = new TextBox { IsEnabled=false,Text="Имя, IP или MAC",Padding=new Thickness(10) };
             placeholder.SetResourceReference(ForegroundProperty,"Muted");
             AutomationProperties.SetName(placeholder,"Поиск недоступен без снимка");
             Details.Children.Add(Section("Поиск по сети",11,placeholder,
-                LabelText(routerFailure==RouterProblem.Denied?"Доступ отклонён. Сведения об устройствах удалены.":"Получите снимок OpenWrt, чтобы найти устройство и посмотреть его историю.",true),
+                LabelText(routerFailure==RouterProblem.Denied?"Доступ отклонён. Сведения об устройствах удалены.":"Для поиска нужен снимок OpenWrt.",true),
                 ActionButton("Подключить роутер",()=>Navigate(4))));
             DeviceLocks();
             return;
@@ -81,9 +105,9 @@ public partial class MainWindow
         AutomationProperties.SetName(search, "Поиск по имени, IP или MAC");
         var named = new CheckBox { Content = LabelText("Только с именем"), Margin = new Thickness(0,8,0,4) };
         var count = LabelText("", true);
+        AutomationProperties.SetLiveSetting(count,AutomationLiveSetting.Polite);
         var list = new StackPanel();
-        Details.Children.Add(Section($"ARP · {data.Captured:dd.MM HH:mm:ss}", 1,
-            LabelText("Запись в таблице не подтверждает, что устройство сейчас в сети.", true),
+        Details.Children.Add(Section($"Снимок · {data.Captured:dd.MM HH:mm:ss}", 1,
             LabelText("Имя, IP или MAC"), search, named, count, list));
         search.TextChanged += (_,_) => Filter();
         named.Checked += (_,_) => Filter();
@@ -107,12 +131,17 @@ public partial class MainWindow
                 if (!$"{name} {device.ip} {device.mac}".Contains(term, StringComparison.OrdinalIgnoreCase)) continue;
                 var body = new StackPanel();
                 var row = Disclosure(hasName ? $"{name}\n{device.ip}" : device.ip, body);
+                AutomationProperties.SetAutomationId(row,$"DeviceRow{list.Children.Count}");
                 row.Expanded += (_,_) => {
                     if (selected != null && selected != row) selected.IsExpanded = false;
                     selected = row;
+                    // A previously open row may have collapsed above this header.
+                    row.Dispatcher.InvokeAsync(() => {
+                        if (row.IsVisible && row.IsExpanded) row.BringIntoView();
+                    },System.Windows.Threading.DispatcherPriority.Loaded);
                     if (body.Children.Count != 0) return;
                     body.Children.Add(LabelText($"MAC  {device.mac}"));
-                    body.Children.Add(LabelText("Трафик и лимиты не переданы.", true));
+                    body.Children.Add(LabelText("Трафик и лимиты · нет данных", true));
                     body.Children.Add(LabelText("ARP · до 10 последних снимков"));
                     foreach (var sample in arpSamples.Reverse())
                     {
@@ -132,7 +161,7 @@ public partial class MainWindow
     void DeviceLocks()
     {
         Details.Children.Add(Section("Доступ и лимиты", 13,
-            LabelText("Только чтение. Защита собственного доступа ещё не проверена.", true),
+            LabelText("Только чтение. Изменения отключены.", true),
             LockedAction("Лимит загрузки"), LockedAction("Лимит отдачи"),
             LockedAction("Отключить от Wi-Fi"), LockedAction("Заблокировать постоянно")));
     }

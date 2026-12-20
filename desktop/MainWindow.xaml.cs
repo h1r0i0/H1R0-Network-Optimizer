@@ -78,7 +78,7 @@ public partial class MainWindow : Window
 
     void Navigate(int index)
     {
-        reading?.Cancel();
+        if (!lanMonitoring || index!=0) reading?.Cancel();
         probe?.Cancel();
         page = index;
         foreach (Button item in Rail.Children)
@@ -104,10 +104,11 @@ public partial class MainWindow : Window
                 swatch.Margin=new Thickness(2);
                 var content=new StackPanel();
                 content.Children.Add(new Border { Background=(Brush)new BrushConverter().ConvertFromString(Palettes[i][dark?3:5])!, CornerRadius=new CornerRadius(5),Height=13,Width=57,Margin=new Thickness(0,0,0,5) });
-                content.Children.Add(new TextBlock{Text=Palettes[i][0],FontSize=11});
+                content.Children.Add(new TextBlock{Text=Palettes[i][0],FontSize=13});
                 swatch.Content=content;
                 swatch.Padding=new Thickness(2,7,2,7);
                 if(palette==i)swatch.SetResourceReference(Control.BorderBrushProperty,"Accent");
+                AutomationProperties.SetItemStatus(swatch,palette==i?"Выбрано":"");
                 samples.Children.Add(swatch);
             }
             Details.Children.Add(Section("Палитра",6,samples));
@@ -123,21 +124,22 @@ public partial class MainWindow : Window
                 modes.Children.Add(button);
             }
             Details.Children.Add(Section("Тема · светло с 07 до 19 ч",14,modes));
-            Choice("Интервал измерений на ПК", ["Обычный · 1 с","Экономный · 3 с","Минимальный · 10 с","Пауза"], interval, i=>interval=i);
-            ProfilePanel();
-            Details.Children.Add(Section("Хранение",13,LabelText(folder,true)));
-            UpdatePanel();
+            var timing = new ComboBox {
+                ItemsSource = new[] { "Обычный · 1 с","Экономный · 3 с","Минимальный · 10 с","Пауза" },
+                SelectedIndex = interval
+            };
+            AutomationProperties.SetName(timing,"Интервал измерений на ПК");
+            timing.SelectionChanged += (_,_) => { interval=timing.SelectedIndex; Save(); };
+            var groups = new StackPanel();
+            groups.Children.Add(SettingsGroup("Мониторинг",LabelText("Интервал измерений на ПК"),timing));
+            ProfilePanel(groups);
+            groups.Children.Add(SettingsGroup("Хранение и резервные копии",
+                LabelText(folder,true),ActionButton("Открыть копии в Безопасности",()=>Navigate(5))));
+            groups.Children.Add(UpdatePanel());
+            groups.Children.Add(SettingsGroup("Дополнительно",ActionButton("Журнал в Безопасности",()=>Navigate(5))));
+            Details.Children.Add(new Border { Style=(Style)FindResource("Card"),Child=groups });
         }
         Schedule();
-    }
-
-    void Choice(string label, string[] items, int current, Action<int> apply)
-    {
-        Details.Children.Add(new TextBlock { Text=label, Margin=new Thickness(4,12,4,4) });
-        var choice = new ComboBox { ItemsSource=items, SelectedIndex=current, Padding=new Thickness(10) };
-        AutomationProperties.SetName(choice,label);
-        choice.SelectionChanged += (_,_) => { apply(choice.SelectedIndex); Save(); };
-        Details.Children.Add(choice);
     }
 
     void Save()
@@ -182,6 +184,12 @@ public partial class MainWindow : Window
         if (!IsVisible || WindowState==WindowState.Minimized) { reading?.Cancel(); probe?.Cancel(); Reset(); return; }
         clock.Start();
         if (page!=0 || interval==3) { Reset(); return; }
+        if (lanMonitoring)
+        {
+            Reset();
+            Source.Text="LAN роутера · 60 секунд";
+            return;
+        }
         timer.Interval = TimeSpan.FromSeconds(new[] {1,3,10}[interval]);
         Sample();
         timer.Start();

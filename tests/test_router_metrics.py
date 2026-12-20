@@ -14,6 +14,7 @@ class Metrics(unittest.TestCase):
         (self.root / 'net').mkdir()
         # Replace constant file paths in a test-only copy, not runtime overrides.
         script = Path('router/api').read_text().replace('/proc/', './')
+        script = script.replace('/sys/class/net/br-lan/ifindex','./ifindex')
         script = script.replace('/tmp/sysinfo/model','./model').replace('/etc/openwrt_version','./build')
         script = script.replace('head -n 1 ./stat', 'head -n 1 ./first', 1)
         (self.root / 'api').write_text(script)
@@ -68,6 +69,13 @@ class Metrics(unittest.TestCase):
         dev.write_text('br-lan: 123 0 0 0 0 0 0 0 987\n')
         self.assertEqual(self.metric('status'), dict(rx_bytes=987, tx_bytes=123,
                                                      connected=None, scope='lan'))
+
+    def test_counter_identity(self):
+        (self.root/'net/dev').write_text('br-lan: 23 0 0 0 0 0 0 0 67\n')
+        (self.root/'uptime').write_text('90.75 112.9\n')
+        (self.root/'ifindex').write_text('8\n')
+        self.assertEqual(self.metric('status'),dict(rx_bytes=67,tx_bytes=23,connected=None,
+                                                    scope='lan',ifindex=8,uptime_s=90))
 
     def test_neighbours(self):
         arp = self.root / 'net/arp'

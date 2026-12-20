@@ -20,7 +20,7 @@ public partial class MainWindow
         "M4 13H20Q22 13 22 15V19Q22 21 20 21H4Q2 21 2 19V15Q2 13 4 13M12 13V9M6 5Q12 0 18 5M9 8Q12 5 15 8M6 17H7M10 17H11",
         "M12 2L21 6V12Q21 18 12 22Q3 18 3 12V6Z M8 12L11 15L16 9",
         "M10 2H14L15 5L18 5L21 9L19 12L21 15L18 19L15 19L14 22H10L9 19L6 19L3 15L5 12L3 9L6 5L9 5Z M9 12A3 3 0 1 1 15 12A3 3 0 1 1 9 12",
-        "M10 3H14V7H10Z M3 17H7V21H3Z M17 17H21V21H17Z M12 7V12M5 17V12H19V17",
+        "M9 5A3 3 0 1 1 15 5A3 3 0 1 1 9 5Z M2 19A3 3 0 1 1 8 19A3 3 0 1 1 2 19Z M16 19A3 3 0 1 1 22 19A3 3 0 1 1 16 19Z M12 8V12 M5 16V14Q5 12 7 12H17Q19 12 19 14V16",
         "M12 3V20M5 13L12 20L19 13", "M12 21V4 M5 11L12 4L19 11",
         "M2 12H7L10 4L14 20L17 12H22",
         "M2 4H22V17H2Z M12 17V21M7 21H17",
@@ -33,7 +33,7 @@ public partial class MainWindow
 
     new static FrameworkElement Icon(int index, double size=18)
     {
-        var path = new Path { Data=Geometry.Parse(Symbols[index]), StrokeThickness=1.75,
+        var path = new Path { Data=Geometry.Parse(Symbols[index]), StrokeThickness=2,
             StrokeStartLineCap=PenLineCap.Round, StrokeEndLineCap=PenLineCap.Round, StrokeLineJoin=PenLineJoin.Round };
         path.SetBinding(Path.StrokeProperty, new System.Windows.Data.Binding {
             RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.Self),
@@ -74,7 +74,7 @@ public partial class MainWindow
     void Fade(UIElement target)
     {
         if (SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast)
-            target.BeginAnimation(OpacityProperty,new DoubleAnimation(.55,1,TimeSpan.FromMilliseconds(220)) { FillBehavior=FillBehavior.Stop });
+            target.BeginAnimation(OpacityProperty,new DoubleAnimation(target.Opacity < 1 ? target.Opacity : .68,1,TimeSpan.FromMilliseconds(160)) { FillBehavior=FillBehavior.Stop });
     }
 
     void NavigateKey(object sender, KeyEventArgs e)
@@ -89,7 +89,7 @@ public partial class MainWindow
 
     void InitShell()
     {
-        Logo.Child=Glyph(7,28,"OnAccent");
+        Logo.Child=Glyph(7,21,"OnAccent");
         MinButton.Content=Icon(16);
         CloseButton.Content=Icon(17);
         SettingsButton.Content=Icon(6);
@@ -99,14 +99,21 @@ public partial class MainWindow
         string[] labels = ["Загрузка","Отдача","Задержка","Устройства"];
         for(int i=0; i<4; i++)
         {
-            var box=new StackPanel {Margin=new Thickness(0,1,0,8)};
+            var box=new StackPanel {Margin=new Thickness(0,1,0,i<2?6:1)};
             var line=new StackPanel {Orientation=Orientation.Horizontal};
-            line.Children.Add(Glyph(new[]{8,9,10,1}[i],14,i==0?"Good":"Muted"));
+            if (i<2)
+            {
+                var key = new Path { Data=Geometry.Parse("M0 1H19"), VerticalAlignment=VerticalAlignment.Center,
+                    StrokeThickness=2, StrokeDashArray=i==0?null:new DoubleCollection {3,2} };
+                key.SetResourceReference(Path.StrokeProperty,i==0?"Accent":"Good");
+                line.Children.Add(key);
+            }
+            else line.Children.Add(Glyph(i==2?10:1,16,"Muted"));
             line.Children.Add(new TextBlock {Text=labels[i],Margin=new Thickness(4,0,0,0)});
             ((TextBlock)line.Children[1]).SetResourceReference(ForegroundProperty,"Muted");
             box.Children.Add(line);
             values[i]=new TextBlock {Text="—",FontSize=19,FontWeight=FontWeights.SemiBold};
-            if(i==0)values[i].SetResourceReference(ForegroundProperty,"Good");
+            if(i<2)values[i].SetResourceReference(ForegroundProperty,i==0?"Accent":"Good");
             AutomationProperties.SetName(values[i],labels[i]);
             box.Children.Add(new Viewbox {
                 Child=values[i], StretchDirection=System.Windows.Controls.StretchDirection.DownOnly,
@@ -114,14 +121,14 @@ public partial class MainWindow
             });
             Metrics.Children.Add(box);
         }
-        string[] hints=["","Доступ и скорость","Каналы и сигнал","Пинг и приоритеты","Управление","Контроль доступа","Профили и копии"];
+        string[] hints=["","Доступ и скорость","Каналы и сигнал","Пинг и режимы","Данные роутера","Защита и копии","Тема и профили"];
         for(int i=0;i<Pages.Length;i++)
         {
             int target=i;
             var button=ActionButton(Pages[i],()=>Navigate(target));
             button.Width=button.Height=40;
             button.Padding=new Thickness(0);
-            button.Content=Icon(i,19);
+            button.Content=Icon(i,22);
             button.ToolTip=Pages[i]+"   Ctrl+"+(i+1);
             button.Margin=new Thickness(0,0,0,9);
             AutomationProperties.SetAutomationId(button,"Nav"+i);
@@ -129,19 +136,19 @@ public partial class MainWindow
             if(i==0)continue;
             var tile=ActionButton(Pages[i],()=>Navigate(target));
             var content=new StackPanel();
-            var glyph=Glyph(i,20);
+            var glyph=Glyph(i,22);
             glyph.HorizontalAlignment=HorizontalAlignment.Left;
             content.Children.Add(glyph);
             content.Children.Add(new TextBlock{Text=Pages[i],FontWeight=FontWeights.SemiBold,FontSize=14,Margin=new Thickness(0,5,0,0)});
             var hint=LabelText(hints[i],true);
-            hint.FontSize=12;
+            hint.FontSize=13;
             hint.Margin=new Thickness(0,1,0,0);
             content.Children.Add(hint);
             tile.Content=content;
             tile.HorizontalContentAlignment=HorizontalAlignment.Left;
             tile.Margin=new Thickness(4);
-            tile.MinHeight=84;
-            tile.Padding=new Thickness(12,7,12,7);
+            tile.MinHeight=80;
+            tile.Padding=new Thickness(10,6,10,6);
             tile.SetResourceReference(BackgroundProperty,"Surface");
             tile.SetResourceReference(BorderBrushProperty,"Line");
             Tools.Children.Add(tile);
@@ -176,7 +183,7 @@ public partial class MainWindow
             _ when loading => ("Подключение…","Подключение…","Запрашиваем данные OpenWrt"),
             _ when slow => (connected?"Снимок получен":"Нет данных","Повышенная задержка","До локального шлюза от 30 мс"),
             _ when connected => ("Снимок получен","Только чтение","Снимок "+snapshot!.Captured.ToString("HH:mm:ss")+" · WAN не проверен"),
-            _ => ("Нет данных","Нет данных","Подключите OpenWrt для проверки сети")
+            _ => ("Нет данных","Нет данных","Для проверки сети подключите OpenWrt")
         };
         Connection.Text=status;
         StateTitle.Text=title;

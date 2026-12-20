@@ -122,15 +122,22 @@
   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="Padding" Value="10,5"/>
  </Style>
  <Style TargetType="ScrollBar">
-  <Setter Property="Width" Value="9"/>
+  <Setter Property="Width" Value="12"/>
   <Setter Property="Template">
    <Setter.Value><ControlTemplate TargetType="ScrollBar">
-    <Grid Background="Transparent" Margin="4,0,0,0">
+    <Grid Background="Transparent">
      <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
       <Track.DecreaseRepeatButton><RepeatButton Focusable="False" Command="ScrollBar.PageUpCommand" Opacity="0"/></Track.DecreaseRepeatButton>
       <Track.Thumb><Thumb MinHeight="24">
        <Thumb.Template><ControlTemplate TargetType="Thumb">
-        <Border Background="{DynamicResource Muted}" Margin="1,0" CornerRadius="3" Opacity=".52"/>
+        <Border Background="Transparent">
+         <Border Name="Grip" Background="{DynamicResource Muted}" Width="3" CornerRadius="3" Opacity=".35"/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value=".85"/><Setter TargetName="Grip" Property="Width" Value="6"/></Trigger>
+         <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="1"/><Setter TargetName="Grip" Property="Width" Value="6"/></Trigger>
+         <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="1"/><Setter TargetName="Grip" Property="Width" Value="7"/></DataTrigger>
+        </ControlTemplate.Triggers>
        </ControlTemplate></Thumb.Template>
       </Thumb></Track.Thumb>
       <Track.IncreaseRepeatButton><RepeatButton Focusable="False" Command="ScrollBar.PageDownCommand" Opacity="0"/></Track.IncreaseRepeatButton>
@@ -143,7 +150,7 @@
   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
    <StackPanel>
-    <ToggleButton IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" Foreground="{DynamicResource Ink}">
+    <ToggleButton x:Name="HeaderSite" AutomationProperties.Name="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}" IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" Foreground="{DynamicResource Ink}">
      <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
       <Border Name="Box" Padding="5,8" BorderThickness="1" CornerRadius="7" Background="Transparent">
        <DockPanel>

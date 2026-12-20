@@ -11,7 +11,7 @@ namespace H1R0.Network;
 
 public partial class MainWindow
 {
-    void UpdatePanel()
+    Expander UpdatePanel()
     {
         var digest = new TextBox { Padding=new Thickness(7), MaxLength=65, TextWrapping=TextWrapping.Wrap };
         AutomationProperties.SetName(digest,"SHA-256 архива обновления");
@@ -50,6 +50,6 @@ public partial class MainWindow
                 choose.IsEnabled=digest.IsEnabled=true;
             }
         };
-        Details.Children.Add(Section("Обновления",6,LabelText("SHA-256 всего ZIP"),digest,choose,status));
+        return SettingsGroup("Обновления",LabelText("SHA-256 всего ZIP"),digest,choose,status);
     }
 }

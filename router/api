@@ -59,7 +59,12 @@ case "${REQUEST_URI:-}" in
 /api/read_status)
     # Bridge RX = client uploads, TX = downloads. This is LAN, not a WAN probe.
     data=$(awk '$1=="br-lan:" && $2~/^[0-9]+$/ && $10~/^[0-9]+$/ {
-        found++; printf "{\"connected\":null,\"rx_bytes\":%s,\"tx_bytes\":%s,\"scope\":\"lan\"}",$10,$2}
+        found++; printf "{\"connected\":null,\"rx_bytes\":%s,\"tx_bytes\":%s,\"scope\":\"lan\"",$10,$2
+        if ((getline line < "/proc/uptime")>0 && line~/^[0-9]+([.][0-9]+)? [0-9]+([.][0-9]+)?$/ && line+0<=315576000)
+            printf ",\"uptime_s\":%.0f",int(line+0)
+        if ((getline idx < "/sys/class/net/br-lan/ifindex")>0 && idx~/^[1-9][0-9]*$/ && idx+0<=2147483647)
+            printf ",\"ifindex\":%s",idx
+        printf "}"}
         END {if(found!=1)exit 1}' /proc/net/dev) || deny '503 Unavailable'
     ;;
 /api/read_wifi)

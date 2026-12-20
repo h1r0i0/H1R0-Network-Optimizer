@@ -1,4 +1,5 @@
 """Browser-level recovery and circuit-breaker checks against synthetic API responses."""
+import json
 from pathlib import Path
 from urllib.parse import urlparse
 from browser_fixture import OUTPUT, launch
@@ -25,11 +26,11 @@ def endpoint(route):
     if path == '/api/read_wifi':
         return route.fulfill(status=503, json={})
     if path == '/api/read_devices':
-        return route.fulfill(headers={'Cache-Control':'no-store'}, content_type='application/json', body='[]')
+        return route.fulfill(headers={'Cache-Control':'no-store'}, content_type='application/json', body=json.dumps(state.get('devices',[])))
     if path == '/api/read_status' and state.get('denyStatus'):
         return route.fulfill(status=403,json={})
     if path == '/api/read_status':
-        return route.fulfill(headers={'Cache-Control':'no-store'}, json={'connected':None, 'rx_bytes':123, 'tx_bytes':0, 'scope':'lan'})
+        return route.fulfill(headers={'Cache-Control':'no-store'}, json={'connected':None, 'rx_bytes':123, 'tx_bytes':0, 'scope':'lan', **state.get('counters',{})})
     raise AssertionError(path)
 
 
@@ -56,7 +57,8 @@ with sync_playwright() as pw:
           return realFetch(url,options)
         }
     """)
-    page.clock.install()
+    page.clock.install(time=1700000000)
+    page.clock.pause_at(1700000010)
     page.goto('https://network.invalid/')
     info = page.locator('#info')
     expect(info).to_contain_text('повтор через 3 с')
@@ -91,7 +93,7 @@ with sync_playwright() as pw:
     state.update(bad=None,status=503,cpu=20)
     page.click('#retry')
     expect(info).to_contain_text('повтор через 3 с')
-    state.update(status=200)
+    state.update(status=200,counters=dict(ifindex=4,uptime_s=99,rx_bytes=0))
     page.clock.fast_forward(3000)
     expect(info).to_contain_text('Интервал опроса · 1 с')
     expect(page.locator('#status')).to_have_text('Подключение неизвестно')
@@ -99,6 +101,15 @@ with sync_playwright() as pw:
     expect(page.locator('#health')).to_contain_text('Работает 1 ч 1 мин')
     expect(page.locator('#health')).to_contain_text('Сборка r1234-abc')
     expect(page.locator('#health')).to_contain_text('Доступно 32.0 МиБ')
+    for uptime, index, received, expected in [
+            (100, 4, 125000, '1'), (101, 4, 375000, '2'), (1, 4, 375000, '—'),
+            (2, 4, 500000, '1'), (3, 5, 625000, '—'), (4, 5, 750000, '1'),
+            (5, 5, 0, '—')]:
+        state.update(counters=dict(ifindex=index, uptime_s=uptime, rx_bytes=received))
+        page.clock.fast_forward(1000)
+        if expected=='—':
+            expect(page.locator('#chartCanvas')).to_be_hidden()
+        expect(page.locator('#rx')).to_have_text(expected)
     state.update(denyStatus=True)
     page.clock.fast_forward(1000)
     expect(info).to_contain_text('Нет разрешения')
@@ -112,6 +123,32 @@ with sync_playwright() as pw:
     state.update(denyStatus=False)
     page.click('#retry')
     expect(info).to_contain_text('Интервал опроса · 1 с')
+    device=dict(name=None, ip='192.0.2.1', mac='02:00:00:00:00:01')
+    for invalid in [dict(ifindex=0), dict(uptime_s=315576001), dict(rx_bytes=2**53),
+                    dict(connected=1), dict(scope="wan")]:
+        state.update(counters=invalid)
+        page.clock.fast_forward(1000)
+        expect(info).to_contain_text('Проверьте формат')
+        expect(page.locator('#health')).to_have_text('Нет данных')
+        state.update(counters={})
+        page.click('#retry')
+        expect(info).to_contain_text('Интервал опроса')
+    for invalid in [dict(ip='192.0.2.256'),dict(ip='192.0.02.1'),dict(mac='not mac'),
+                    dict(name='a'*81),dict(name='ab\u202ecd'),dict(online=1)]:
+        state.update(devices=[device | invalid])
+        page.clock.fast_forward(11000)
+        expect(info).to_contain_text('Проверьте формат')
+        expect(page.locator('#devices')).to_have_text('Нет данных')
+        state.update(devices=[device])
+        page.click('#retry')
+        expect(info).to_contain_text('Интервал опроса')
+    page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    expect(page.locator('#devices')).to_have_text('Нет данных')
+    page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+    page.clock.fast_forward(1000)
+    expect(page.locator('#devices')).to_contain_text('192.0.2.1')
+    expect(page.locator('#count')).to_contain_text('онлайн неизвестно')
+    print("PASS counter resets, uptime rollback, changed interface, invalid counters and devices, resume")
     attempts = page.evaluate('attempts')
     page.evaluate("""() => {
       const box = document.querySelector('#gaming')

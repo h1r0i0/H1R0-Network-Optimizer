@@ -14,6 +14,7 @@ namespace H1R0.Network;
 public partial class MainWindow
 {
     RouterSnapshot? snapshot;
+    bool lanMonitoring;
     CancellationTokenSource? reading;
     string endpoint = "";
     TextBlock? routerStats, routerInfo, routerFeedback;
@@ -111,7 +112,7 @@ public partial class MainWindow
         start.IsEnabled = interval != 3;
         if (!start.IsEnabled) feedback.Text = "Опрос приостановлен в настройках.";
         Details.Children.Add(Section("Мониторинг LAN", 10,
-            LabelText("Опрос остановится при переходе в другой раздел, сворачивании или ошибке связи. Минимальный интервал задан в настройках.", true),
+            LabelText("Перейдите на главную для графика LAN. Другие разделы, сворачивание и ошибка связи остановят опрос. Минимальный интервал задан в настройках.", true),
             gaming, start,
             ActionButton("Остановить и очистить данные", () => {
                 reading?.Cancel();
@@ -161,6 +162,7 @@ public partial class MainWindow
             var identity = new NetworkCredential("h1r0-reader", secret);
             if (gaming != null)
             {
+                lanMonitoring=true;
                 gaming.IsEnabled = host.IsEnabled = password.IsEnabled = false;
                 int minimum = Math.Max(interval, gaming.IsChecked == true ? 1 : 0);
                 bool first = true;
@@ -169,6 +171,7 @@ public partial class MainWindow
                     if (first) journal.Record(Activity.Received);
                     first = false;
                     ShowSnapshot(update.Details);
+                    if (page==0) PlotLan(update);
                     string rates = update.Download != null && update.Upload != null
                         ? $"LAN · ↓ {update.Download:N2} Мбит/с · ↑ {update.Upload:N2} Мбит/с"
                         : update.Details.Received == null ? "Счётчики LAN недоступны" : "Ожидание следующего замера LAN";
@@ -207,6 +210,11 @@ public partial class MainWindow
         {
             if (gaming != null) gaming.IsEnabled = host.IsEnabled = password.IsEnabled = true;
             reading = null;
+            if (lanMonitoring)
+            {
+                lanMonitoring=false;
+                if (page==0 && IsVisible) { Reset(); Schedule(); }
+            }
             UpdateRouterStatus();
         }
     }

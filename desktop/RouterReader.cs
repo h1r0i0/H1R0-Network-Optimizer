@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
@@ -14,7 +16,7 @@ namespace H1R0.Network;
 
 internal sealed record Neighbour(string? name, string ip, string mac);
 internal sealed record RouterSnapshot(double Cpu, double Ram, Neighbour[] Devices,
-    bool? Wifi, ulong? Received, ulong? Sent, DateTimeOffset Captured, RouterInfo? SystemInfo = null);
+    bool? Wifi, ulong? Received, ulong? Sent, DateTimeOffset Captured, RouterInfo? SystemInfo = null, int? BootSeconds = null, int? InterfaceIndex = null);
 
 internal sealed record RouterInfo(string? Model,string? Build,int? Uptime,int? AvailableKiB)
 {
@@ -54,6 +56,13 @@ internal sealed class PollPolicy
         return Math.Max(level, minimum) switch { 2 => (10,60), 1 => (3,20), _ => (1,10) };
     }
 
+    internal static bool Continuous(RouterSnapshot? a, RouterSnapshot b, double seconds) =>
+        a != null && a.InterfaceIndex == b.InterfaceIndex &&
+        a.BootSeconds.HasValue == b.BootSeconds.HasValue &&
+        (a.BootSeconds == null || b.BootSeconds >= a.BootSeconds &&
+            Math.Abs((b.BootSeconds.Value-a.BootSeconds.Value)-seconds) <= 2) &&
+        seconds is > 0 and <= 20 && b.Received >= a.Received && b.Sent >= a.Sent;
+
     internal static double? Rate(ulong? before, ulong? after, double seconds) =>
         before.HasValue && after.HasValue && after.Value >= before.Value && seconds > 0 &&
         double.IsFinite(seconds) ? (after.Value-before.Value)*8e-6/seconds : null;
@@ -84,8 +93,43 @@ internal static class RouterReader
             response.Content.Headers.ContentType?.MediaType != "application/json" ||
             response.Headers.CacheControl?.NoStore != true)
             throw new InvalidDataException();
-        return JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(token),
-            new JsonDocumentOptions { MaxDepth = 5 });
+        return Parse(await response.Content.ReadAsByteArrayAsync(token));
+    }
+
+    internal static JsonDocument Parse(byte[] bytes)
+    {
+        static void ValidateKeys(JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.Array)
+                foreach (var child in element.EnumerateArray()) ValidateKeys(child);
+            if (element.ValueKind != JsonValueKind.Object) return;
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var prop in element.EnumerateObject())
+            {
+                if (!keys.Add(prop.Name)) throw new InvalidDataException();
+                ValidateKeys(prop.Value);
+            }
+        }
+        var result = JsonDocument.Parse(bytes,new JsonDocumentOptions { MaxDepth = 5 });
+        try { ValidateKeys(result.RootElement); return result; }
+        catch { result.Dispose(); throw; }
+    }
+
+    internal static RouterSnapshot Counters(RouterSnapshot details, JsonElement? status)
+    {
+        int? Optional(string key,int min,int max) =>
+            status is {} s && s.TryGetProperty(key,out var v)
+                ? v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int n) && n>=min && n<=max
+                    ? n : throw new InvalidDataException() : null;
+        ulong? Bytes(string key) => status is {} s
+            ? s.GetProperty(key).TryGetUInt64(out ulong n) && n<=9007199254740991UL
+                ? n : throw new InvalidDataException() : null;
+        if (status is {} root && (root.GetProperty("scope").GetString()!="lan" ||
+            root.TryGetProperty("connected",out var connected) &&
+            connected.ValueKind is not (JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null)))
+            throw new InvalidDataException();
+        return details with { Received=Bytes("rx_bytes"), Sent=Bytes("tx_bytes"),
+            BootSeconds=Optional("uptime_s",0,315576000), InterfaceIndex=Optional("ifindex",1,int.MaxValue) };
     }
 
     static double Percent(JsonElement health, string name)
@@ -96,7 +140,7 @@ internal static class RouterReader
 
     static Neighbour Validate(Neighbour device)
     {
-        if (device is null || device.name?.Length > 80 || device.mac is not {Length:17} ||
+        if (device is null || device.name?.Length > 80 || device.name?.Any(c=>char.IsControl(c) || c is '\u061c' or '\u200e' or '\u200f' or >= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069')==true || device.mac?.Count(c=>c==':')!=5 || device.mac is not {Length:17} ||
             !PhysicalAddress.TryParse(device.mac, out var address) || address.GetAddressBytes().Length != 6 ||
             !IPAddress.TryParse(device.ip, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork ||
             ip.ToString() != device.ip)
@@ -140,23 +184,28 @@ internal static class RouterReader
                 using var list = await Read(client, "/api/read_devices", false, request);
                 if (list!.RootElement.GetArrayLength() > 256) throw new InvalidDataException();
                 var devices = list.RootElement.Deserialize<Neighbour[]>() ?? throw new InvalidDataException();
-                foreach (var device in devices) Validate(device);
+                var seen=new HashSet<(string,string)>();
+                foreach (var device in devices)
+                {
+                    Validate(device);
+                    if (!seen.Add((device.ip,device.mac.ToUpperInvariant()))) throw new InvalidDataException();
+                }
+                foreach (var item in list.RootElement.EnumerateArray())
+                    if (item.TryGetProperty("online",out var online) &&
+                        online.ValueKind is not (JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null))
+                        throw new InvalidDataException();
                 using var wifi = await Read(client, "/api/read_wifi", true, request);
                 details = new RouterSnapshot(cpu, ram, devices, wifi?.RootElement.GetProperty("enabled").GetBoolean(),
                     null, null, DateTimeOffset.Now, RouterInfo.Parse(health.RootElement));
                 nextDetails = clock.Elapsed.TotalSeconds + cadence.Details;
             }
             using var status = await Read(client, "/api/read_status", true, request);
-            if (status != null && status.RootElement.GetProperty("scope").GetString() != "lan")
-                throw new InvalidDataException();
-            var snapshot = details with {
-                Received = status?.RootElement.GetProperty("rx_bytes").GetUInt64(),
-                Sent = status?.RootElement.GetProperty("tx_bytes").GetUInt64()
-            };
+            var snapshot = Counters(details,status?.RootElement);
             request.ThrowIfCancellationRequested();
             if (report is null) return snapshot;
             double now = clock.Elapsed.TotalSeconds;
             int delay = status == null ? 10 : cadence.Speed;
+            if (!PollPolicy.Continuous(previous,snapshot,now-last)) previous=null;
             report(new RouterUpdate(snapshot,
                 PollPolicy.Rate(previous?.Received, snapshot.Received, now-last),
                 PollPolicy.Rate(previous?.Sent, snapshot.Sent, now-last), delay, cadence.Details));
