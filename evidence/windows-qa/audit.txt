@@ -1,0 +1,6 @@
+Revision ff063bdfb10018d06d624667665e10ff7c4a8536
+1024x768 · 96 DPI
+42 WPF captures. See geometry.txt, structural.json, restart.txt and checks.txt.
+extra-synthetic-device uses isolated documentation addresses. extra-overload and extra-unavailable exercise injected UI error states.
+Compare reference-actual.png and before-after.png. Inspect text clipping, gaps, keyboard focus and palette contrast on contact sheets before signoff.
+Pending expert acceptance and physical Windows, Safari and OpenWrt tests.
