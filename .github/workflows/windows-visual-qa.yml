@@ -77,3 +77,107 @@ jobs:
           name: windows-visual-qa
           path: evidence/windows-qa/
           if-no-files-found: error
+  windows-dpapi:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet new globaljson --sdk-version 8.0.100 --roll-forward latestFeature
+      - run: dotnet run --project tests/windows -c Release
+
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: pwsh -NoProfile -File tests/installer.ps1
+
+  pwa-synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      H1R0_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install browser and system dependencies
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps "$H1R0_BROWSER"
+      - name: Check types and build PWA
+        working-directory: pwa
+        run: |
+          npx --yes --package typescript@5.9.3 tsc --strict --noEmit --target es2022 app.ts
+          node build.mjs
+      - name: Test synthetic API, recovery and accessibility
+        working-directory: pwa
+        run: |
+          python smoke.py
+          python recovery.py
+          python accessibility.py
+      - name: Test offline service worker on loopback HTTPS
+        run: python scripts/offline_browser.py
+
+  vault-interop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: dotnet new globaljson --sdk-version 8.0.100 --roll-forward latestFeature
+      - run: python -m pip install -r requirements.txt
+      - run: dotnet build tests/interop -c Release
+      - run: PYTHONPATH=. python tests/interop/check.py
+  visual-acceptance:
+    name: Visual Acceptance Gate
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-visual-qa
+          path: capture
+      - run: python3 -m pip install Pillow
+      - run: cd capture && sha256sum -c manifest.sha256
+      - run: python3 scripts/visual_gate.py capture
+      - run: echo "Structural checks only. Expert comparison and target testing required." >> "$GITHUB_STEP_SUMMARY"

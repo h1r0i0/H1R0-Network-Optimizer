@@ -53,9 +53,26 @@ public partial class MainWindow
 
     void DevicesPage()
     {
-        if (snapshot is not { } data)
+        var data = snapshot;
+        var numbers = new System.Windows.Controls.Primitives.UniformGrid { Columns=3 };
+        foreach (var (title, number) in new[] {
+            ("В таблице",data?.Devices.Length.ToString() ?? "—"), ("Онлайн","—"), ("Недоступны","—") })
         {
-            RequestSnapshot("Нет снимка ARP", 1);
+            var group = new StackPanel();
+            group.Children.Add(LabelText(title,true));
+            group.Children.Add(new TextBlock {Text=number, FontSize=20,FontWeight=FontWeights.SemiBold});
+            numbers.Children.Add(group);
+        }
+        Details.Children.Add(Section("Устройства",1,numbers,
+            LabelText("Таблица ARP показывает соседей в сети, но не подтверждает их доступность.",true)));
+        if(data is null)
+        {
+            var placeholder = new TextBox { IsEnabled=false,Text="Имя, IP или MAC",Padding=new Thickness(10) };
+            placeholder.SetResourceReference(ForegroundProperty,"Muted");
+            AutomationProperties.SetName(placeholder,"Поиск недоступен без снимка");
+            Details.Children.Add(Section("Поиск по сети",11,placeholder,
+                LabelText("Получите снимок OpenWrt, чтобы найти устройство и посмотреть его историю.",true),
+                ActionButton("Подключить роутер",()=>Navigate(4))));
             DeviceLocks();
             return;
         }
@@ -130,37 +147,60 @@ public partial class MainWindow
                 LabelText($"Снимок от {data.Captured:dd.MM HH:mm:ss}", true)));
         else RequestSnapshot("Состояние Wi-Fi", 2);
 
-        Details.Children.Add(Section("Выбор диапазона", 12,
-            LabelText("Стенд не сообщает диапазоны, каналы и уровень сигнала.", true),
-            LabelText("2,4 ГГц · дальность"),
-            LabelText("Если между вами и роутером несколько стен, проверьте связь в этом диапазоне.", true),
-            LabelText("5 ГГц · скорость"),
-            LabelText("Рядом с роутером сравните скорость и задержку на обоих диапазонах, если они доступны.", true),
-            ActionButton("Проверить задержку", () => Navigate(3))));
+        Details.Children.Add(Section("2,4 ГГц  ·  Дальность",2,
+            LabelText("Поддержка не подтверждена",true),
+            LabelText("Этот диапазон стоит проверить, если сигнал проходит через несколько стен.")));
+        Details.Children.Add(Section("5 ГГц  ·  Скорость",2,
+            LabelText("Поддержка не подтверждена",true),
+            LabelText("Если оба диапазона доступны, сравните скорость и задержку рядом с роутером.")));
+        Details.Children.Add(Section("Анализ эфира",10,
+            LabelText("Нет данных о загрузке каналов и сигнале. Рекомендовать смену канала пока нельзя.",true),
+            Disclosure("Каких данных не хватает",LabelText("SSID, канал, ширина, мощность, уровень сигнала, число клиентов и защита сети.")),
+            ActionButton("Проверить задержку",()=>Navigate(3))));
         Details.Children.Add(Section("Настройки сети", 13,
             LabelText("Изменения могут прервать подключение к роутеру.", true), LockedAction("Изменить Wi-Fi")));
     }
 
     void OptimizationPage()
     {
-        var profilesList = new ComboBox {
-            ItemsSource = new[] { "Игры", "Баланс", "Скорость" }, SelectedIndex = 0, Padding = new Thickness(8)
-        };
-        AutomationProperties.SetName(profilesList, "Профиль рекомендаций");
+        var profilesList = new StackPanel();
+        string[] labels = ["Максимальная скорость","Сбалансированный режим","Игровой режим"];
         string[] suggestions = [
-            "По возможности используйте кабель. Приостановите фоновые загрузки и сравните задержку.",
-            "Проверьте стабильность звонка при обычной нагрузке на сеть.",
-            "Сравните передачу одного файла по кабелю и по Wi-Fi рядом с роутером."
+            "Сравните передачу файла по кабелю и по Wi-Fi. Аппаратное ускорение может быть несовместимо с SQM.",
+            "Проверьте звонок и загрузку одновременно. Сравните потерю скорости и рост задержки.",
+            "Для игры сравните задержку по кабелю и Wi-Fi. Оптимизацию очередей можно оценить только под нагрузкой."
         ];
-        var tip = LabelText(suggestions[0]);
-        profilesList.SelectionChanged += (_,_) => {
-            if (profilesList.SelectedIndex >= 0) tip.Text = suggestions[profilesList.SelectedIndex];
-        };
-        Details.Children.Add(Section("Профиль рекомендаций", 3, profilesList, tip,
-            LabelText("Выбор не меняет настройки роутера.", true)));
+        var tip = LabelText(suggestions[1],true);
+        void Pick(int item)
+        {
+            tip.Text=suggestions[item];
+            for(int i=0;i<3;i++)
+            {
+                var choice=(Button)profilesList.Children[i];
+                choice.SetResourceReference(BackgroundProperty,i==item?"Tint":"Base");
+                choice.SetResourceReference(BorderBrushProperty,i==item?"Accent":"Line");
+                AutomationProperties.SetItemStatus(choice,i==item?"Выбрано":"");
+            }
+        }
+        for(int i=0;i<3;i++)
+        {
+            int target=i;
+            var button=ActionButton(labels[i],()=>Pick(target));
+            var row=new DockPanel();
+            var icon=Glyph(new[]{8,10,3}[i]);
+            icon.Margin=new Thickness(0,0,10,0);
+            row.Children.Add(icon);
+            row.Children.Add(LabelText(labels[i]));
+            button.Content=row;
+            button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            profilesList.Children.Add(button);
+        }
+        Pick(1);
+        Details.Children.Add(Section("Профиль рекомендаций",3,profilesList,tip,
+            LabelText("Выбор не меняет настройки роутера.",true)));
         ShowDiagnostics();
         Details.Children.Add(Section("Очереди и SQM", 13,
-            LabelText("Bufferbloat · нет замера"),
+            LabelText("Bufferbloat · нет замера"), LabelText("SQM и аппаратное ускорение · нет данных",true),
             LabelText("Для оценки роста задержки под нагрузкой нужны тесты внешнего канала. Локальный ping их не заменяет.", true),
             LabelText("Перед включением SQM нужно сравнить CAKE и fq_codel на стенде и проверить нагрузку на процессор.", true),
             LockedAction("Включить игровой режим"), LockedAction("Настроить SQM")));
@@ -168,9 +208,16 @@ public partial class MainWindow
 
     void SecurityPage()
     {
-        Details.Children.Add(Section("Provider Shield", 5,
-            LabelText("Роутер доступен только для чтения."),
-            LabelText("Изменения заблокированы до проверки отката на стенде и отдельного согласия. Автоматическое восстановление связи не проверено.", true)));
+        var emblem=new Border {Width=62, Height=62,CornerRadius=new CornerRadius(31), Child=Glyph(5,35,"Good")};
+        emblem.SetResourceReference(BackgroundProperty,"Tint");
+        var headline=LabelText("Только чтение");
+        headline.FontSize=20;
+        headline.FontWeight=FontWeights.SemiBold;
+        headline.HorizontalAlignment=HorizontalAlignment.Center;
+        var notice=LabelText("Откат на роутере ещё не проверен. Запись запрещена.");
+        notice.SetResourceReference(ForegroundProperty,"Warn");
+        Details.Children.Add(Section("Provider Shield",5,emblem,headline,
+            LabelText("Защищены WAN и WAN6, PPPoE, VLAN, MAC, MTU, маршруты и правила межсетевого экрана.",true),notice));
         Details.Children.Add(Section("Защита подключения", 13,
             LabelText("Не открывайте панель управления в интернете. Используйте доверенный HTTPS и отдельную учётную запись для чтения.", true),
             LabelText("Копии ниже сохраняют только настройки приложения на ПК.", true),

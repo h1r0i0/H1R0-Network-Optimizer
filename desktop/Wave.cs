@@ -157,10 +157,9 @@ public partial class MainWindow
     void SetRouterError(bool overload) => routerFailure=overload;
     void UpdateRouterStatus()
     {
-        if(reading!=null && snapshot==null) routerFailure=null;
-        if(snapshot!=null) routerFailure=null;
-        var connected=snapshot!=null;
-        var loading=reading!=null && !connected;
+
+        var connected=snapshot!=null && routerFailure==null;
+        var loading=reading!=null && !connected && routerFailure==null;
         Connection.Text=connected?"Снимок получен":loading?"Подключение…":routerFailure!=null?"Нет связи":"Нет данных";
         Lamp.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,connected?"Good":routerFailure!=null?"Warn":"Muted");
         bool slow=lastDelay>=30;
@@ -168,7 +167,7 @@ public partial class MainWindow
             slow?"Повышенная задержка":connected?"Только чтение":"Нет данных";
         Health.Text=loading?"Запрашиваем данные OpenWrt":routerFailure==true?"Опрос остановлен":routerFailure==false?"Проверьте доступ к OpenWrt":
             slow?"До локального шлюза от 30 мс":connected?"Снимок "+snapshot!.Captured.ToString("HH:mm:ss")+" · WAN не проверен":"Подключите OpenWrt для проверки сети";
-        Ring.Child=Glyph(connected?5:slow?10:12,30);
+        Ring.Child=Glyph(slow?10:connected?5:12,30);
         if(values[2]!=null)
         {
             values[2].Text=lastDelay.HasValue?$"{lastDelay:N1} мс":"—";

@@ -47,6 +47,17 @@ public partial class MainWindow
                 Metrics.Columns==2 && Metrics.Rows==2 && Tools.Children.Count==6,"Structure");
             Check(ResizeMode==ResizeMode.CanMinimize && WindowStyle==WindowStyle.None,"Chrome");
             void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Point At(UIElement el) => el.TranslatePoint(new Point(),Stage);
+            Check(At(Chrome).Y<At(StatusLine).Y && At(StatusLine).Y<At(Selector).Y &&
+                  At(Rail).X<At(Selector).X && At(Selector).Y<At(NetworkCard).Y &&
+                  At(NetworkCard).Y<At(Metrics).Y && At(Metrics).Y<At(Chart).Y &&
+                  At(Chart).Y<At(Tools).Y,"Design Lock component order");
+            for(int n=0;n<6;n++)
+            {
+                var cell=Tools.Children[n];
+                Check(Math.Abs(At(cell).X-At(Tools.Children[n%2]).X)<2 &&
+                    Math.Abs(At(cell).Y-At(Tools.Children[n/2*2]).Y)<2,"Tile alignment");
+            }
             for(int p=0;p<3;p++)
             {
                 palette=p; mode=1; Theme();
@@ -83,6 +94,23 @@ public partial class MainWindow
                 Check(dark!=was && palette==2 && ActualWidth==w && ActualHeight==h &&
                       profiles.Load(0)==(mode,palette,interval),"Theme cycle");
             }
+            await Task.Delay(280);
+            SetRouterError(true);
+            UpdateRouterStatus();
+            Check(StateTitle.Text=="Перегрузка","Overload state");
+            CaptureFrame("extra-overload");
+            SetRouterError(false);
+            UpdateRouterStatus();
+            Check(StateTitle.Text=="Нет подключения","Disconnected state");
+            CaptureFrame("extra-unavailable");
+            ForgetSnapshot();
+            Selector.SelectedIndex=1;
+            Check(page==1,"Section selector");
+            Click(SettingsButton);
+            Check(page==6,"Settings shortcut");
+            Scroll.ScrollToEnd();
+            await Task.Delay(250);
+            CaptureFrame("extra-settings-end");
             File.WriteAllText(Output+"/checks.txt","42 rendered WPF frames; 100 manual toggles, persisted indices, palette, 6 tiles, 7 actual sections. Human review required.");
             Application.Current.Shutdown(0);
         }

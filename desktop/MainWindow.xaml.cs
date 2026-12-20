@@ -97,7 +97,7 @@ public partial class MainWindow : Window
                 var swatch=ActionButton(Palettes[i][0],()=>{palette=i; Save(); Navigate(6);});
                 swatch.Margin=new Thickness(2);
                 var content=new StackPanel();
-                content.Children.Add(new Border { Background=(Brush)new BrushConverter().ConvertFromString(Palettes[i][dark?3:5])!, CornerRadius=new CornerRadius(5),Height=13,Width=58,Margin=new Thickness(0,0,0,5) });
+                content.Children.Add(new Border { Background=(Brush)new BrushConverter().ConvertFromString(Palettes[i][dark?3:5])!, CornerRadius=new CornerRadius(5),Height=13,Width=57,Margin=new Thickness(0,0,0,5) });
                 content.Children.Add(new TextBlock{Text=Palettes[i][0],FontSize=11});
                 swatch.Content=content;
                 swatch.Padding=new Thickness(2,7,2,7);

@@ -20,6 +20,7 @@ public partial class MainWindow
 
     void ForgetSnapshot()
     {
+        routerFailure=null;
         snapshot = null;
         arpSamples.Clear();
         RefreshRouterCard();
@@ -32,6 +33,7 @@ public partial class MainWindow
             arpSamples.Enqueue(result);
             if (arpSamples.Count > 10) arpSamples.Dequeue();
         }
+        routerFailure=null;
         snapshot = result;
         RefreshRouterCard();
     }
@@ -53,8 +55,8 @@ public partial class MainWindow
         routerStats = LabelText("");
         routerStats.Unloaded += (sender, _) => { if (sender == routerStats) routerStats = null; };
         RefreshRouterCard();
-        Details.Children.Add(Section("Снимок роутера", 4, routerStats,
-            LabelText("Состояние WAN не проверяется.", true)));
+        Details.Children.Add(Section("Роутер OpenWrt", 4, routerStats,
+            LabelText("WAN не проверен. Модель и версия прошивки неизвестны.", true), Disclosure("Системные показатели", LabelText("Ревизия, время работы и свободное место не передаются. CPU и RAM доступны после подключения."))));
 
         var host = new TextBox { Text = endpoint, Padding = new Thickness(8) };
         var password = new PasswordBox { MaxLength = 128, Padding = new Thickness(8) };
@@ -71,7 +73,7 @@ public partial class MainWindow
             ActionButton("Прочитать показатели", () => Capture(host, password, feedback)), feedback));
 
         var gaming = new CheckBox {
-            Content = LabelText("Игровой режим · опрос не чаще раза в 3 с"),
+            Content = LabelText("Экономия во время игры · опрос не чаще раза в 3 с"),
             Margin = new Thickness(0,6,0,6)
         };
         var start = ActionButton("Начать мониторинг LAN", () => Capture(host, password, feedback, gaming));

@@ -32,7 +32,7 @@ public partial class MainWindow
             foreach (var target in targets)
             {
                 var report = LabelText("");
-                panel.Children.Add(ActionButton($"Измерить · {target}", () => Measure(target, report)));
+                panel.Children.Add(ActionButton($"Измерить · шлюз {targets.IndexOf(target)+1}", () => Measure(target, report)));
                 panel.Children.Add(report);
             }
             if (targets.Count > 0) panel.Children.Add(ActionButton("Остановить измерение", () => probe?.Cancel()));

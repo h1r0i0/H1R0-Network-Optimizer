@@ -12,7 +12,7 @@ def launch(pw, *, local_certificate=False):
     if ENGINE == 'webkit':
         browser = pw.webkit.launch(executable_path=pw.webkit.executable_path)
     else:
-        browser = pw.chromium.launch(executable_path='/usr/bin/chromium',
+        browser = pw.chromium.launch(executable_path=pw.chromium.executable_path if os.getenv('GITHUB_ACTIONS') else '/usr/bin/chromium',
             args=['--ignore-certificate-errors'] if local_certificate else [])
     print(ENGINE, browser.version, flush=True)
     return browser
