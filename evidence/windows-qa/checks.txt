@@ -1,0 +1,1 @@
+42 matrix frames, 100 simulated toggles, 6 tiles, 7 sections, synthetic LAN graph, device keyboard events for 1/5/20/50 rows, navigation cancellation and minimize/resume. Human review required.
