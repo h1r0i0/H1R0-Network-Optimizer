@@ -43,9 +43,9 @@ public partial class MainWindow
         }
     }
 
-    void ApplyPreferences(byte[] data)
+    void ApplyPreferences(byte[] data, bool imported=false)
     {
-        if (MessageBox.Show(this, "Заменить тему, палитру и интервал измерений на ПК?",
+        if (MessageBox.Show(this, (imported ? "Версия внешней копии не сверяется с локальной историей.\n" : "") + "Заменить тему, палитру и интервал измерений на ПК?",
             "Secure Vault", MessageBoxButton.YesNo, MessageBoxImage.Question,
             MessageBoxResult.No) != MessageBoxResult.Yes) return;
         (mode, palette, interval) = (data[0], data[1], data[2]);

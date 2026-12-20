@@ -10,5 +10,6 @@
     <Compile Include="../../desktop/RecoveryKey.cs" Link="RecoveryKey.cs" />
     <Compile Include="../../desktop/VaultEnvelope.cs" Link="VaultEnvelope.cs" />
     <Compile Include="../../desktop/PreferenceVault.cs" Link="PreferenceVault.cs" />
+    <Compile Include="../../desktop/VaultHistory.cs" Link="VaultHistory.cs" />
   </ItemGroup>
 </Project>

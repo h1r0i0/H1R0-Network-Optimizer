@@ -24,6 +24,7 @@ try
     Denied(() => vault.Restore(false));
     Denied(() => vault.Backup([0,3,0]));
     vault.Backup([2,0,1]);
+    byte[] oldest = File.ReadAllBytes(file);
     vault.Backup([3,1,2]);
     vault.Backup([1,2,3]);
     Expect(true, [3,1,2]);
@@ -36,6 +37,63 @@ try
     Denied(() => vault.ExportKey(recovery, phrase));
     Denied(() => PreferenceVault.Recover(file + ".previous", recovery, phrase));
     byte[] blob = File.ReadAllBytes(file);
+    var history = new VaultHistory(keys, file);
+    var state = history.Load() ?? throw new Exception("Missing generation");
+    if (state.Generation != 3) throw new Exception("Unexpected generation");
+    string prior = file + ".previous";
+    byte[] previousBlob = File.ReadAllBytes(prior);
+    File.WriteAllBytes(file, oldest);
+    Denied(() => vault.Restore(false));
+    Denied(() => vault.Backup([0,0,0]));
+    Denied(() => vault.ExportKey(recovery + ".retry", phrase));
+    Expect(true, [3,1,2]);
+    File.WriteAllBytes(file, blob);
+    File.WriteAllBytes(prior, oldest);
+    Denied(() => vault.Restore(true));
+    File.WriteAllBytes(prior, previousBlob);
+    using (history.Lock()) Denied(() => vault.Restore(false));
+
+    // Interrupted after intent, before replacement. Old committed version remains current.
+    history.Save(state with { Pending = RandomNumberGenerator.GetBytes(32) });
+    Expect(false, [1,2,3]);
+    if (history.Load()!.Generation != 3) throw new Exception("Phantom commit");
+    // Interrupted after replacement. Only the precise candidate may finish the intent.
+    history.Save(new VaultHistory.State(2, SHA256.HashData(previousBlob),
+        SHA256.HashData(oldest), SHA256.HashData(blob)));
+    File.WriteAllBytes(file, oldest);
+    Denied(() => vault.Restore(false));
+    File.WriteAllBytes(file, blob);
+    Expect(false, [1,2,3]);
+    Expect(true, [3,1,2]);
+    if (history.Load()!.Generation != 3) throw new Exception("Missing commit");
+
+    var marker = Directory.GetFiles(keys, "*.history.dpapi")[0];
+    var savedMarker = File.ReadAllBytes(marker);
+    File.WriteAllBytes(marker, new byte[32]);
+    Denied(() => vault.Restore(false));
+    Denied(() => vault.Backup([1,1,1]));
+    File.Delete(marker);
+    Denied(() => vault.Restore(false));
+    File.WriteAllBytes(marker, savedMarker);
+    Expect(false, [1,2,3]);
+
+    // Legacy enrolment authenticates the old DPAPI key before pinning its digest.
+    var legacy = Directory.CreateDirectory(Path.Combine(root.FullName,"legacy")).FullName;
+    var legacyFile = Path.Combine(legacy, "appearance.h1vault");
+    var original = RandomNumberGenerator.GetBytes(32);
+    var context = "H1R0/desktop/preferences/v1"u8.ToArray();
+    var v1 = VaultEnvelope.Seal(original, [0,2,1], context);
+    File.WriteAllBytes(legacyFile, v1);
+    File.WriteAllBytes(Path.Combine(keys, Convert.ToHexString(SHA256.HashData(v1))+".dpapi"),
+        ProtectedData.Protect(original, context, DataProtectionScope.CurrentUser));
+    CryptographicOperations.ZeroMemory(original);
+    var migrated = new PreferenceVault(legacy, keys);
+    migrated.Backup([2,1,0]);
+    if (!migrated.Restore(true).AsSpan().SequenceEqual(new byte[] {0,2,1}))
+        throw new Exception("Migration failed");
+    File.WriteAllBytes(legacyFile, v1);
+    Denied(() => migrated.Restore(false));
+    Console.WriteLine("PASS generation, replay rejection, crash reconciliation and migration");
     string key = Path.Combine(keys, Convert.ToHexString(SHA256.HashData(blob)) + ".dpapi");
     byte[] wrapped = File.ReadAllBytes(key);
     File.WriteAllBytes(key, new byte[wrapped.Length]);

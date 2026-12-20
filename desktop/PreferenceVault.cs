@@ -12,6 +12,9 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
         Environment.SpecialFolder.LocalApplicationData), "H1R0.Network", "Keys");
     readonly string current = Path.Combine(folder, "appearance.h1vault");
 
+    static ReadOnlySpan<byte> TrackedKey => "H1R0/desktop/preferences/key/v2"u8;
+    const int Limit = VaultEnvelope.Overhead + 3;
+
     string KeyFile(byte[] blob) =>
         Path.Combine(Keys, Convert.ToHexString(SHA256.HashData(blob)) + ".dpapi");
 
@@ -31,9 +34,14 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
         output.Flush(true);
     }
 
-    byte[] LocalKey(byte[] blob)
+    byte[] LocalKey(byte[] blob, bool legacyOnly = false)
     {
         byte[] wrapped = ReadLimited(KeyFile(blob), 16384);
+        if (!legacyOnly)
+        {
+            try { return ProtectedData.Unprotect(wrapped, TrackedKey.ToArray(), DataProtectionScope.CurrentUser); }
+            catch (CryptographicException) { /* Pre-history v1 key, authenticated below. */ }
+        }
         return ProtectedData.Unprotect(wrapped, Context.ToArray(), DataProtectionScope.CurrentUser);
     }
 
@@ -44,19 +52,59 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
         return data;
     }
 
-    byte[] Decode(string path)
+    byte[] Decode(byte[] blob, bool legacyOnly = false)
     {
-        var blob = ReadLimited(path, VaultEnvelope.Overhead + 3);
-        byte[] key = LocalKey(blob);
+        byte[] key = LocalKey(blob, legacyOnly);
         try { return Verify(key, blob); }
         finally { CryptographicOperations.ZeroMemory(key); }
+    }
+
+    byte[] Digest(string path)
+    {
+        try { return SHA256.HashData(ReadLimited(path, Limit)); }
+        catch (FileNotFoundException) { return VaultHistory.Empty; }
+    }
+
+    VaultHistory.State History(VaultHistory history)
+    {
+        var state = history.Load();
+        if (state != null)
+            return state.Pending.AsSpan().SequenceEqual(VaultHistory.Empty)
+                ? state : history.Resolve(state, Digest(current));
+
+        // Pin authenticated legacy files once. Never enrol a tracked file as legacy.
+        byte[] Enrol(string path)
+        {
+            byte[] blob;
+            try { blob = ReadLimited(path, Limit); }
+            catch (FileNotFoundException) { return VaultHistory.Empty; }
+            Decode(blob, true);
+            return SHA256.HashData(blob);
+        }
+        var latest = Enrol(current);
+        var previous = Enrol(current + ".previous");
+        bool missing = latest.AsSpan().SequenceEqual(VaultHistory.Empty);
+        if (missing && !previous.AsSpan().SequenceEqual(VaultHistory.Empty)) throw new InvalidDataException();
+        state = new VaultHistory.State(missing ? 0 : 1, latest, previous, VaultHistory.Empty);
+        if (!missing) history.Save(state);
+        return state;
+    }
+
+    byte[] CheckedBlob(VaultHistory.State state, bool previous)
+    {
+        byte[] blob = ReadLimited(previous ? current + ".previous" : current, Limit);
+        if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(blob),
+                previous ? state.Previous : state.Current)) throw new InvalidDataException();
+        return blob;
     }
 
     internal void ExportKey(string destination, ReadOnlySpan<char> passphrase)
     {
         using var guard = new FileStream(current + ".lock", FileMode.OpenOrCreate,
             FileAccess.ReadWrite, FileShare.None);
-        var blob = ReadLimited(current, VaultEnvelope.Overhead + 3);
+        var history = new VaultHistory(Keys, current);
+        using var lease = history.Lock();
+        var blob = CheckedBlob(History(history), false);
         byte[] key = LocalKey(blob);
         try
         {
@@ -78,7 +126,14 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
         finally { CryptographicOperations.ZeroMemory(key); }
     }
 
-    internal byte[] Restore(bool previous) => Decode(previous ? current + ".previous" : current);
+    internal byte[] Restore(bool previous)
+    {
+        using var guard = new FileStream(current + ".lock", FileMode.OpenOrCreate,
+            FileAccess.ReadWrite, FileShare.None);
+        var history = new VaultHistory(Keys, current);
+        using var lease = history.Lock();
+        return Decode(CheckedBlob(History(history), previous));
+    }
 
     internal void Backup(byte[] preferences)
     {
@@ -87,20 +142,29 @@ internal sealed class PreferenceVault(string folder, string? keyDirectory = null
         Directory.CreateDirectory(Keys);
         using var guard = new FileStream(current + ".lock", FileMode.OpenOrCreate,
             FileAccess.ReadWrite, FileShare.None);
-        bool exists = File.Exists(current);
-        if (exists) Decode(current); // Never replace a damaged copy or its fallback.
+        var history = new VaultHistory(Keys, current);
+        using var lease = history.Lock();
+        var state = History(history);
+        bool exists = state.Generation != 0;
+        if (exists) Decode(CheckedBlob(state, false));
+        if (state.Generation == long.MaxValue) throw new InvalidDataException();
         string staged = current + "." + Guid.NewGuid().ToString("N");
         byte[] key = RandomNumberGenerator.GetBytes(32);
         try
         {
             var blob = VaultEnvelope.Seal(key, preferences, Context);
-            var wrapped = ProtectedData.Protect(key, Context.ToArray(), DataProtectionScope.CurrentUser);
+            var wrapped = ProtectedData.Protect(key, TrackedKey.ToArray(), DataProtectionScope.CurrentUser);
             WriteNew(KeyFile(blob), wrapped);
             WriteNew(staged, blob);
-            if (!CryptographicOperations.FixedTimeEquals(Decode(staged), preferences))
+            if (!CryptographicOperations.FixedTimeEquals(Decode(ReadLimited(staged, Limit)), preferences))
                 throw new CryptographicException();
+            state = state with { Pending = SHA256.HashData(blob) };
+            history.Save(state);
             if (exists) File.Replace(staged, current, current + ".previous");
             else File.Move(staged, current);
+            var actual = Digest(current);
+            if (!actual.AsSpan().SequenceEqual(state.Pending)) throw new InvalidDataException();
+            history.Resolve(state, actual);
         }
         finally
         {

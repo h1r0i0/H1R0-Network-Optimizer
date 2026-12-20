@@ -21,8 +21,8 @@ public partial class MainWindow
             Margin = new Thickness(4,12,4,8) };
         panel.SetResourceReference(Control.ForegroundProperty, "Ink");
         controls.Children.Add(new TextBlock {
-            Text = "Сначала создайте локальную копию. Сохраните файл appearance.h1vault до следующего резервирования. Для каждой копии нужен свой ключ .h1key. Храните их отдельно.\n\nВведите уникальную парольную фразу от 16 символов. При её потере перенос станет невозможным.",
-            Margin = new Thickness(4,8,4,8)
+            Text = "До переноса папки сохраните копию и экспортируйте ключ. Локальная история привязана к пути. Сохраните файл appearance.h1vault до следующего резервирования. Для каждой копии нужен свой ключ .h1key. Храните их отдельно.\n\nВведите уникальную парольную фразу от 16 символов. При её потере перенос станет невозможным.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4,8,4,8)
         });
         PasswordBox Field(string caption)
         {
@@ -75,7 +75,7 @@ public partial class MainWindow
                     if (backup.ShowDialog(this) != true || key.ShowDialog(this) != true) return;
                     string source = backup.FileName, path = key.FileName;
                     var data = await Task.Run(() => PreferenceVault.Recover(source, path, chars));
-                    if (IsVisible && page == 5) ApplyPreferences(data);
+                    if (IsVisible && page == 5) ApplyPreferences(data, imported:true);
                 }
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
