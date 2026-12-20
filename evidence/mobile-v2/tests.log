@@ -1,0 +1,17 @@
+4761e4fbfc5e06d9345a617a751b3b2570064560
+Synthetic network.invalid, no router. 320/360/390/430 x 844 CSS px. Large = 320, root 200%, API denied.
+PASS tsc --strict --noEmit --target es2022 app.ts && node build.mjs
+chromium 156.0.8078.79
+PASS 32 views + 8 scrolled, layout, details, settings, gaming, HTTP refusal
+chromium 156.0.8078.79
+PASS 6 color schemes, minimum sampled contrast 5.905 reduced motion
+PASS 200% root text, 16 views without outer overflow
+chromium 156.0.8078.79
+PASS retry intervals, exhaustion, access denial, overload, invalid telemetry, recovery, pagehide
+webkit 26.5
+PASS 32 views + 8 scrolled, layout, details, settings, gaming, HTTP refusal
+webkit 26.5
+PASS 6 color schemes, minimum sampled contrast 5.905 reduced motion
+PASS 200% root text, 16 views without outer overflow
+webkit 26.5
+PASS retry intervals, exhaustion, access denial, overload, invalid telemetry, recovery, pagehide
