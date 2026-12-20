@@ -57,8 +57,8 @@ with sync_playwright() as pw:
                             order.every((s,i)=>!i||box(s).top>=box(order[i-1]).bottom) &&
                             box('main').bottom<=box('nav').top+1
                     }""")
-                    page.locator('#gaming').scroll_into_view_if_needed()
-                    assert page.evaluate("document.querySelector('#gaming').getBoundingClientRect().bottom<=document.querySelector('nav').getBoundingClientRect().top")
+                    page.locator('main').evaluate('node => node.scrollTop=node.scrollHeight')
+                    assert page.evaluate("document.querySelector('.game').getBoundingClientRect().bottom<=document.querySelector('nav').getBoundingClientRect().top")
                     page.screenshot(animations="disabled",path=f"{OUTPUT}/{width}-{theme}-bottom.png")
             page.click("#quick")
     page.locator("nav button").first.click()
