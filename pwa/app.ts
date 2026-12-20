@@ -10,11 +10,13 @@ function theme(){
   const light = [!dark.matches,true,false,hour >= 7 && hour < 19][mode.selectedIndex]
   root.classList.toggle("light",light)
   root.dataset.p = String(palette.selectedIndex)
-  put("quick",light ? "☾":"☀")
+  el("quick").setAttribute("aria-label",light?"Включить тёмную тему":"Включить светлую тему")
+  drawChart()
   try {
     localStorage.setItem("network.theme",JSON.stringify([mode.selectedIndex,palette.selectedIndex]))
   } catch {}
 }
+let historyPoints:Sample[]=[]
 try {
   const [m,p] = JSON.parse(localStorage.getItem("network.theme") || "[]")
   if ([0,1,2,3].includes(m) && [0,1,2].includes(p)){
@@ -33,14 +35,19 @@ document.querySelectorAll("nav button").forEach((button,i)=>{
   button.addEventListener("click",()=>{
     document.querySelector("[aria-current]")?.removeAttribute("aria-current")
     button.setAttribute("aria-current","page")
-    document.querySelectorAll<HTMLElement>("section[data-tabs]").forEach(s=>s.hidden=!s.dataset.tabs!.includes(String(i)))
+    document.querySelectorAll<HTMLElement>("[data-tabs]").forEach(s=>s.hidden=!s.dataset.tabs!.includes(String(i)))
     document.querySelector("main")!.scrollTop=0
   })
 })
 
+el("settings").onclick=()=>{
+  document.querySelector<HTMLButtonElement>("nav button:last-child")!.click()
+  palette.focus()
+}
+put("address","OpenWrt · "+location.hostname)
+
 type Sample = {time:number,rx:number,tx:number}
 let last:Sample|undefined
-let historyPoints:Sample[]=[]
 function speeds(data:any){
   const time=performance.now()
   const rx=data?.rx_bytes, tx=data?.tx_bytes
@@ -57,24 +64,76 @@ function speeds(data:any){
   }
   last=valid?{time,rx,tx}:undefined
   historyPoints=historyPoints.filter(p=>time-p.time<=60000)
+  drawChart()
+  const scope=data?.scope==="lan"?"LAN · ":""
+  put("chart",scope+(historyPoints.length>1?"60 с · отдача пунктиром":"Недостаточно замеров"))
+}
+
+function drawChart(){
   const canvas=el<HTMLCanvasElement>("chartCanvas")
+  canvas.hidden=historyPoints.length<2
   canvas.width=800
   canvas.height=192
   const ctx=canvas.getContext("2d")!
   const style=getComputedStyle(root)
-  ctx.strokeStyle=style.color
-  ctx.globalAlpha=.16
-  for(let y=6;y<192;y+=60)ctx.strokeRect(0,y,800,1)
-  ctx.globalAlpha=1
+  const time=historyPoints.at(-1)?.time
+  if(time===undefined||historyPoints.length<2)return
   const peak=Math.max(1,...historyPoints.flatMap(p=>[p.rx,p.tx]))
-  for(const key of ["tx","rx"] as const){
-    ctx.strokeStyle=style.getPropertyValue(key==="tx"?"--text":"--accent")
-    ctx.lineWidth=4
+  const x=(p:Sample)=>798-(time-p.time)/60000*796
+  for(const key of ["rx","tx"] as const){
+    const color=style.getPropertyValue(key==="tx"?"--text":"--accent")
+    ctx.strokeStyle=color
+    ctx.lineWidth=key==="rx"?6:4
+    if(key==="tx")ctx.setLineDash([12,10])
     ctx.beginPath()
-    for(const p of historyPoints)ctx.lineTo(798-(time-p.time)/60000*796,186-p[key]/peak*180)
+    for(const p of historyPoints)ctx.lineTo(x(p),186-p[key]/peak*180)
     ctx.stroke()
+    if(key==="rx"){
+      ctx.lineTo(798,192)
+      ctx.lineTo(x(historyPoints[0]),192)
+      ctx.fillStyle=color
+      ctx.globalAlpha=.16
+      ctx.fill()
+      ctx.globalAlpha=1
+    }
   }
-  put("chart",(data?.scope==="lan"?"LAN · ":"")+(historyPoints.length>1?"60 секунд · до "+Math.ceil(peak)+" Мбит/с":"Недостаточно замеров"))
+}
+
+function showDevices(devices:any[]){
+  const online=devices.filter(d=>d?.online===true).length
+  put("count",devices.length&&devices.every(d=>typeof d?.online==="boolean")
+    ? online+" онлайн" : devices.length+" в ARP · онлайн неизвестно")
+  const list=el("devices")
+  const open=new Set(Array.from(list.querySelectorAll("details[open]"),node=>node.id))
+  const focused=document.activeElement?.closest("details")?.id
+  put("devices",devices.length?"":"Нет устройств")
+  for(const d of devices){
+    const li=document.createElement("li"), details=document.createElement("details")
+    const summary=document.createElement("summary"), name=document.createElement("div")
+    const sub=document.createElement("small"), extra=document.createElement("small")
+    details.id="device-"+(d?.ip||"")+"-"+(d?.mac||"")
+    details.open=open.has(details.id)
+    const ns="http://www.w3.org/2000/svg"
+    const icon=document.createElementNS(ns,"svg"), path=document.createElementNS(ns,"path")
+    icon.setAttribute("viewBox","0 0 24 24")
+    icon.setAttribute("aria-hidden","true")
+    const icons=new Map([
+      ["phone","M6 2h12v20H6zM11 19h2"],
+      ["pc","M2 4h20v13H2zM12 17v4m-4 0h8"],
+      ["tv","M2 7h20v14H2zM8 2l4 5 4-5"]
+    ])
+    path.setAttribute("d",icons.get(d?.type)??"M12 2a10 10 0 1 0 .1 0M9 10a3 3 0 1 1 4 3l-1 1v1m0 2v.1")
+    icon.append(path)
+    name.textContent=d?.name||"Неизвестное устройство"
+    sub.textContent=d?.ip||"IP неизвестен"
+    extra.textContent="MAC · "+(d?.mac||"нет данных")+" · Трафик и лимиты недоступны"
+    name.append(sub)
+    summary.append(icon,name)
+    details.append(summary,extra)
+    li.append(details)
+    list.append(li)
+    if(focused===details.id)summary.focus({preventScroll:true})
+  }
 }
 
 class TemporaryFailure extends Error {}
@@ -99,6 +158,9 @@ function pause(reason:string){
   paused=true
   recovering=false
   speeds(null)
+  el("dot").dataset.state="error"
+  put("count","")
+  put("model","Роутер")
   put("status","Нет данных")
   put("info",reason)
   put("devices","Нет данных")
@@ -142,19 +204,14 @@ async function poll(){
       if(!Array.isArray(devices)||devices.length>256)throw Error()
       put("health","CPU "+cpu+"% · RAM "+ram+"%")
       put("wifi",typeof wifi?.enabled==="boolean"?wifi.enabled?"Включён":"Выключен":"Нет данных")
-      put("devices",Array.isArray(devices)?devices.length?"":"Нет устройств":"Нет данных")
-      if(Array.isArray(devices))for(const d of devices){
-        const li=document.createElement("li"),sub=document.createElement("span")
-        li.textContent=d?.name||"Без имени"
-        sub.textContent=[d?.ip,d?.mac].filter(Boolean).join(" · ")
-        li.append(sub)
-        el("devices").append(li)
-      }
+      showDevices(devices)
     }
     const data=await read("status",request.signal)
     if(request!==controller)return
     if(data===undefined){
       retries=0
+      el("dot").dataset.state="unknown"
+      put("model","Роутер")
       put("status","Счётчики LAN недоступны")
       put("info","Повтор через 10 с · только чтение")
       speeds(null)
@@ -163,7 +220,9 @@ async function poll(){
     }
     if(![data?.rx_bytes,data?.tx_bytes].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error()
     retries=0
-    put("status",typeof data?.connected==="boolean"?data.connected?"Подключён":"Отключён":"Подключение неизвестно")
+    el("dot").dataset.state=data.connected===true?"ok":data.connected===false?"error":"unknown"
+    put("model",typeof data.model==="string"&&data.model?data.model:"Роутер")
+    put("status",data.connected===true?"Подключён":data.connected===false?"LAN доступна · WAN недоступна":"Подключение неизвестно")
     put("info",(data?.simulated?"Демо · ":"")+"Интервал опроса · "+interval+" с · только чтение")
     speeds(data)
     timer=window.setTimeout(poll,interval*1000)

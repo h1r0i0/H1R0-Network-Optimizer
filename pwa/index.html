@@ -10,26 +10,36 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<header><h1>Моя сеть</h1><button id="quick" aria-label="Сменить тему">☀</button></header>
-<main><p id="offline" hidden>Офлайн-режим недоступен</p>
+<main>
+<header>
+<div><small>H1R0 NETWORK</small><h1>Моя сеть</h1></div>
+<button id="quick" aria-label="Сменить тему">
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg>
+</button>
+<button id="settings" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2 4 0 .7 2.4 2 .9 2.4-.7 2.1 3.8-1.8 1.8v3.6l1.8 1.8-2.1 3.8-2.4-.7-2 .9L14 22h-4l-.7-2.4-2-.9-2.4.7-2.1-3.8 1.8-1.8v-3.6L2.8 8.4l2.1-3.8 2.4.7 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+</header>
+<p id="offline" hidden>Офлайн-режим недоступен</p>
 <section class="router">
-<div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h18v7H3zM6 13V6m12 7V6M7 17h1m3 0h1m3 0h2M9 6q3-3 6 0m-4 3q1-1 2 0"/></svg><div><h2>Роутер</h2><strong id="status">Нет данных</strong></div></div>
+<div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13h20v7H2zM5 13V6m14 7V6M6 17h1m3 0h1m3 0h2M8 6q4-4 8 0m-6 3q2-2 4 0"/></svg>
+<div><h2 id="model">Роутер</h2><small id="address">OpenWrt</small><small id="status">Нет данных</small></div>
+<i id="dot" aria-hidden="true"></i></div>
 <p id="info" role="status">Подключение…</p>
 <button hidden id="retry">Повторить</button>
-</section>
-<section data-tabs="0">
-<div class="speed"><div>↓ Приём<b id="rx">—</b>Мбит/с</div><div>↑ Передача<b id="tx">—</b>Мбит/с</div></div>
-<canvas id="chartCanvas" aria-label="Скорость приёма и передачи за минуту"></canvas>
+<div data-tabs="0">
+<div class="speed"><div>Загрузка<b id="rx">—</b>Мбит/с</div><div>Отдача<b id="tx">—</b>Мбит/с</div></div>
+<canvas hidden id="chartCanvas" role="img" aria-label="Загрузка и отдача за минуту"></canvas>
 <small id="chart">Ожидание замеров</small>
-</section>
-<section data-tabs="01"><h2>Устройства</h2><ul id="devices"></ul></section>
+</div></section>
+<section class="list" data-tabs="01"><div class="row"><h2>Устройства</h2><small id="count"></small></div><ul id="devices"></ul></section>
 <section data-tabs="1" hidden><h2>Wi-Fi</h2><p id="wifi">Нет данных</p></section>
-<section data-tabs="02"><label>Игровой режим<input type="checkbox" role="switch" id="gaming"></label>
-<small>Реже обновлять данные на этом устройстве. Настройки роутера сохраняются без изменений.</small></section>
-<section data-tabs="2" hidden><h2>Оптимизация</h2><p>Лимиты устройств, отключение клиентов и изменение Wi-Fi заблокированы до проверки отката.</p></section>
+<section data-tabs="02"><label class="game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h8q4 0 5 6l1 5q0 4-4 1l-2-2H8l-2 2q-4 3-4-1l1-5q1-6 5-6ZM6 11h4m-2-2v4m7-1h.1M18 10h.1"/></svg><span>Игровой режим<small>Реже обновлять данные только на этом устройстве</small></span><input aria-label="Игровой режим" type="checkbox" role="switch" id="gaming"></label>
+</section>
+<section data-tabs="2" hidden><h2>Лимиты устройств</h2><p>Ограничения загрузки и отдачи заблокированы до проверки отката.</p></section>
+<section data-tabs="2" hidden><h2>Доступ к Wi-Fi</h2><p>Отключение клиента прерывает сеанс. Постоянная блокировка запрещает повторный вход. Обе операции и изменение настроек Wi-Fi недоступны в режиме чтения.</p></section>
 <section data-tabs="3" hidden><h2>Настройки</h2>
-<label>Палитра<select id="palette"><option>Aura Nexus</option><option>Deep Ocean</option><option>Graphite</option></select></label>
-<label>Тема<select id="mode"><option>Системная</option><option>Светлая</option><option>Тёмная</option><option>По времени</option></select></label>
+<label>Палитра<span class="select"><select id="palette"><option>Aura Nexus</option><option>Deep Ocean</option><option>Graphite</option></select></span></label>
+<label>Тема<span class="select"><select id="mode"><option>Системная</option><option>Светлая</option><option>Тёмная</option><option>По времени</option></select></span></label>
 <small>По времени светлая тема действует с 07 до 19 часов.</small></section>
 <section data-tabs="3" hidden><h2>OpenWrt</h2><p id="health">Нет данных</p><h2>Безопасность</h2><p>Только чтение. Вне домашней сети подключайтесь через VPN. Резервирование и откат заблокированы.</p></section>
 </main>
