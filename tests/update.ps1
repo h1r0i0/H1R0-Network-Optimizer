@@ -45,6 +45,11 @@ try {
         param($FilePath,$WorkingDirectory,$ArgumentList,[switch]$PassThru)
         if ($ArgumentList -ne '--verify-startup' -or $WorkingDirectory -ne $fixtureTarget) { throw 'Invalid startup request' }
         $fixtureProbe.starts++
+        if ($fixtureProbe.corruptRollback) {
+            $recovery = @(Get-ChildItem -LiteralPath $fixtureTarget -Force -Directory -Filter '.install-*')
+            if ($recovery.Count -ne 1) { throw 'Missing rollback fixture' }
+            [IO.File]::WriteAllText((Join-Path $recovery[0].FullName 'previous.bin'), 'corrupt')
+        }
         $fake = [pscustomobject]@{ ExitCode = $fixtureProbe.code }
         $fake | Add-Member ScriptMethod WaitForExit { $true }
         $fake | Add-Member ScriptMethod Dispose { }
@@ -69,6 +74,21 @@ try {
     & $update -Archive $archive -ArchiveHash $digest -Destination $fixtureTarget | Out-Null
     if ($fixtureProbe.starts -ne 2) { throw 'Missing startup check' }
     Assert-Payload new
+    $fixtureProbe.code=19
+    $fixtureProbe.corruptRollback=$true
+    try {
+        & $update -Archive $archive -ArchiveHash $digest -Destination $fixtureTarget -WarningAction SilentlyContinue
+        throw 'Corrupt previous EXE was published'
+    } catch {
+        if ($_.Exception.Message -ne 'Invalid recovery executable') { throw }
+    }
+    if (Test-Path -LiteralPath (Join-Path $fixtureTarget $files[0])) { throw 'Bad executable is accessible' }
+    $fixtureProbe.corruptRollback=$false
+    $fixtureProbe.code=42
+    $manifestDigest = (Get-FileHash -LiteralPath (Join-Path $sourceDir 'checksums.json')).Hash
+    & (Join-Path $PSScriptRoot '../installer/Install.ps1') -Destination $fixtureTarget -Portable -Repair -CheckStartup -Source $sourceDir -ManifestHash $manifestDigest | Out-Null
+    Assert-Payload new
+    'PASS corrupted rollback EXE withheld, trusted repair successful'
     'PASS ZIP hash, missing and duplicate entries, tampered DLL, script isolation, rollback, retry and preserved data'
 } finally {
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
