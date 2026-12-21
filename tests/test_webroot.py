@@ -47,6 +47,17 @@ class WebrootTests(TestCase):
         self.api.write_bytes(b'x'*LIMIT)
         self.assertRaises(ValueError,build,self.archive,self.root)
         self.api.unlink()
-        self.api.symlink_to(self.root / 'pwa/index.html')
+        self.api.hardlink_to(self.root / 'pwa/index.html')
+        self.assertRaises(ValueError,build,self.archive,self.root)
+        self.assertFalse(self.archive.exists())
+
+    def test_symlink(self):
+        self.api.unlink()
+        try:
+            self.api.symlink_to(self.root / 'pwa/index.html')
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) != 1314:
+                raise
+            self.skipTest('Windows denied symlink creation')
         self.assertRaises(ValueError,build,self.archive,self.root)
         self.assertFalse(self.archive.exists())

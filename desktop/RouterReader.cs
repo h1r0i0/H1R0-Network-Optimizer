@@ -74,9 +74,20 @@ internal static class RouterReader
         return uri;
     }
 
+    // The only constructor for requests leaving this transport. No body,
+    // user-supplied path components, alternate origins or query parameters.
+    internal static HttpRequestMessage ShieldedRead(Uri origin, string path)
+    {
+        if (path is not ("/api/read_health" or "/api/read_wifi" or
+                         "/api/read_devices" or "/api/read_status"))
+            throw new InvalidDataException("Provider Shield: read denied");
+        return new HttpRequestMessage(HttpMethod.Get, new Uri(Endpoint(origin.OriginalString), path));
+    }
+
     static async Task<JsonDocument?> Read(HttpClient client, string path, bool optional, CancellationToken token)
     {
-        using var response = await client.GetAsync(path, token);
+        using var request = ShieldedRead(client.BaseAddress!, path);
+        using var response = await client.SendAsync(request, token);
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             throw new RouterAccessException(response.StatusCode);
         if (optional && response.StatusCode == HttpStatusCode.ServiceUnavailable) return null;

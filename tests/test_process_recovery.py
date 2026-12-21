@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from src.rehearsal import Rehearsal, RecoveryUnconfirmed
+from src.rehearsal import Rehearsal, RecoveryUnconfirmed, DeviceLimitTrial
 from src.vault import Vault, VaultError
 
 
@@ -19,6 +19,12 @@ def request_and_exit(channel):
 
 def observer(directory, key, ready, channel):
     lab = Rehearsal(directory, Vault(key), timeout=1)
+    ready.set()
+    lab.serve_once(channel, online=True, dns=True, memory_ok=True)
+
+
+def device_observer(directory, key, ready, channel):
+    lab = DeviceLimitTrial(directory, Vault(key), timeout=1)
     ready.set()
     lab.serve_once(channel, online=True, dns=True, memory_ok=True)
 
@@ -45,6 +51,32 @@ def supervise(directory, key, ready, boot):
 
 
 class ProcessRecovery(unittest.TestCase):
+    def test_device_limit_reverts_after_client_disconnect(self):
+        trial = DeviceLimitTrial(self.directory, Vault(self.key))
+        trial.store(dict(current=25, pending=None))
+        sender, receiver = self.ctx.Pipe()
+        child = self.launch(device_observer, receiver)
+        receiver.close()
+        with sender:
+            sender.send_bytes(b'5')
+            self.assertTrue(sender.poll(4))
+            self.assertEqual(len(sender.recv_bytes(32)),32)
+            self.assertEqual(trial.load()['current'],5)
+        child.join(5)
+        self.assertEqual(child.exitcode,0)
+        self.assertEqual(trial.load(),dict(current=25,pending=None))
+        self.assertFalse(self.lab.state.exists())
+
+    def test_device_trial_denies_provider_and_recovers_on_dns_failure(self):
+        trial = DeviceLimitTrial(self.directory,Vault(self.key))
+        flags = dict(online=True,dns=True,memory_ok=True)
+        for rejected in (False, "wan", {"dns":"auto"}, 1500, 10):
+            self.assertRaises(PermissionError,trial.start,rejected,**flags)
+        token = trial.start(25,**flags)
+        self.assertEqual(trial.check(token=token,online=True,dns=False),0)
+        self.lab.state.write_bytes(trial.state.read_bytes())
+        self.assertRaises(VaultError,self.lab.load)
+
     def setUp(self):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
@@ -88,6 +120,24 @@ class ProcessRecovery(unittest.TestCase):
         self.assertEqual(successor.exitcode, 0)
         self.assertEqual(self.lab.load(), dict(current=10, pending=None))
         self.assertEqual(self.lab.recover_abandoned(), 10)
+
+    def test_late_confirmation_after_observer_exit_restores_nondefault(self):
+        self.lab.store(dict(current=3, pending=None))
+        release = self.ctx.Event()
+        worker = self.launch(interrupted_observer, release)
+        token = self.lab.load()['pending']['token']
+        release.set()
+        worker.join(3)
+        self.assertEqual(worker.exitcode, 23)
+        self.assertEqual(self.lab.check(token=token, online=True, dns=True), 3)
+        self.assertEqual(self.lab.load(), dict(current=3, pending=None))
+        self.assertEqual(self.lab.recover_abandoned(), 3)
+
+    def test_lease_exit_revokes_confirmation_even_if_object_is_reused(self):
+        with self.lab.observer_lease():
+            token = self.lab.start(1, online=True, dns=True, memory_ok=True)
+        with self.lab.observer_lease():
+            self.assertEqual(self.lab.check(token=token, online=True, dns=True), 10)
 
     def test_restart_discards_stale_request(self):
         self.lab.start(1, online=True, dns=True, memory_ok=True)

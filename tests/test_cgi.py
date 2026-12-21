@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import unittest
 
@@ -32,6 +33,12 @@ class Boundary(unittest.TestCase):
             head, value = call(REQUEST_URI='/api/' + action)
             self.assertNotIn('403', head)
             if action == 'read_health':
+                if os.name == 'nt' and '503' in head:
+                    # Git Bash has no Linux MemAvailable counter. Validate the
+                    # unavailable response only. Linux still requires both metrics.
+                    self.assertIn('503 Unavailable', head)
+                    self.assertEqual(value, {})
+                    continue
                 for field in ('cpu', 'ram'):
                     self.assertTrue(0 <= value[field] <= 100)
             elif '503' in head:

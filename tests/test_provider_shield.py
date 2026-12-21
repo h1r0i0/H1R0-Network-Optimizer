@@ -1,6 +1,16 @@
 import unittest
-from src.provider_shield import authorize, READ_ACTIONS
+from src.provider_shield import authorize, READ_ACTIONS, recovery_blockers
 class ShieldTests(unittest.TestCase):
+    def test_recovery_evidence_never_authorizes_writes(self):
+        required = recovery_blockers(None)
+        for field in ("wan_mtu","wan_vlan","individual_backup","independent_uplink"):
+            self.assertIn(field, required)
+        facts = dict.fromkeys(required, True)
+        for value in (None, False, 0, 1, "auto", 1500):
+            self.assertEqual(recovery_blockers(facts | {"wan_mtu": value}), ("wan_mtu",))
+        self.assertEqual(recovery_blockers(facts), ())
+        self.assertFalse(authorize("restore", {}, ready=not recovery_blockers(facts)))
+
     def test_reads(self):
         for action in READ_ACTIONS:
             self.assertTrue(authorize(action, {}, ready=True))

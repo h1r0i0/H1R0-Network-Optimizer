@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from src.rehearsal import Rehearsal
+from src.rehearsal import Rehearsal, RecoveryUnconfirmed
 from src.vault import Vault, VaultError
 
 
@@ -46,3 +46,11 @@ class Safety(unittest.TestCase):
         self.r.state.write_bytes(b'bad')
         self.assertRaises(VaultError, self.r.check, boot=True)
         self.assertEqual(self.r.state.read_bytes(), b'bad')
+
+    def test_staged_record_disappearance_is_not_default_recovery(self):
+        self.r.store(dict(current=3, pending=None))
+        self.r.start(1, **self.ok)
+        self.r.state.unlink()
+        self.assertRaises(RecoveryUnconfirmed, self.r.supervise, boot=True)
+        self.assertRaises(RecoveryUnconfirmed, self.r.start, 1, **self.ok)
+        self.assertFalse(self.r.state.exists())

@@ -23,7 +23,8 @@ def stage(web, root=Path('.')):
     sources.append((root / 'router/api', web / 'api' / min(ROUTES)))
     size = 0
     for source, _ in sources:
-        if source.is_symlink() or not source.is_file() or not source.stat().st_size:
+        if (source.is_symlink() or not source.is_file() or not source.stat().st_size
+                or source.stat().st_nlink != 1):
             raise ValueError('Missing, empty or linked input: ' + source.name)
         size += source.stat().st_size
     if size > LIMIT:
@@ -41,6 +42,8 @@ def stage(web, root=Path('.')):
 
 
 def metadata(info):
+    # NTFS chmod does not encode the POSIX executable bits used by uhttpd.
+    info.mode = 0o755 if info.isdir() or info.name.startswith('www/api/') else 0o644
     info.uname = info.gname = ''
     info.uid = info.gid = info.mtime = 0
     return info

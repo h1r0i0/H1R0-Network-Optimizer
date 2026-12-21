@@ -21,6 +21,26 @@ using (var validInfo = System.Text.Json.JsonDocument.Parse("""{"model":"Test (R4
 using (var badInfo = System.Text.Json.JsonDocument.Parse("""{"model":"<bad>","build":"1/x","uptime_s":-1,"available_kib":false}"""))
     if (RouterInfo.Parse(badInfo.RootElement)!=new RouterInfo(null,null,null,null))
         throw new Exception("Invalid optional data accepted");
+var origin = RouterReader.Endpoint("https://127.0.0.1:8443");
+foreach (string op in new[] {"health","devices","status","wifi"})
+{
+    using var read = RouterReader.ShieldedRead(origin, "/api/read_" + op);
+    if (read.Method != System.Net.Http.HttpMethod.Get || read.Content != null ||
+        read.RequestUri?.AbsoluteUri != origin.AbsoluteUri + "api/read_" + op)
+        throw new Exception("Unexpected read");
+}
+foreach (string path in new[] {"", "/api/write", "/api/read_wifi?set=1", "/api/read_health#",
+    "/api/read_status/", "/api/read_devices\n", "/api/read_Health", "//example.invalid/api/read_status",
+    "/api/read_wifi/../read_status", "/api/read_%77ifi"})
+{
+    try { RouterReader.ShieldedRead(origin, path); throw new Exception("Unexpected route"); }
+    catch (System.IO.InvalidDataException) { }
+}
+if (args is ["--offline"])
+{
+    Console.WriteLine("PASS endpoint, metadata and Provider Shield offline");
+    return;
+}
 var uri = RouterReader.Endpoint(args[0]);
 if (uri.Host != "127.0.0.1") throw new Exception("Loopback test only");
 var identity = new NetworkCredential("h1r0-reader", Console.ReadLine());

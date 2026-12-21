@@ -139,7 +139,9 @@ function showDevices(devices:any[]){
 class TemporaryFailure extends Error {}
 class AccessFailure extends Error {}
 async function read(path:"status"|"devices"|"health"|"wifi",signal:AbortSignal){
-  const response=await fetch("/api/read_"+path,{signal,headers:{Accept:"application/json"},referrerPolicy:"origin",cache:"no-store",mode:"same-origin",redirect:"error"})
+  // TypeScript annotations are stripped from the offline build.
+  if(!["status","devices","health","wifi"].includes(path))throw Error("Provider Shield")
+  const response=await fetch("/api/read_"+path,{method:"GET",signal,headers:{Accept:"application/json"},referrerPolicy:"origin",cache:"no-store",mode:"same-origin",redirect:"error"})
     .catch(()=>{throw new TemporaryFailure()})
   if(response.status===401)throw new AccessFailure("Вход отклонён · проверьте данные читателя")
   if(response.status===403)throw new AccessFailure("Нет разрешения на чтение OpenWrt")
